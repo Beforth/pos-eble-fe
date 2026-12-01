@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { showToast } from '../../utils/toast'
 import {
@@ -20,6 +20,7 @@ import {
 import { ReportsPageShell } from '../../components/layout/ReportsPageShell'
 import { OutlineButton } from '../../components/menu/MenuActionButtons'
 import { brand } from '../../theme/brand'
+import { useOutletSettings } from '../../services/useOutletSettings'
 
 const STATE_OPTIONS = [
   'Maharashtra',
@@ -49,77 +50,143 @@ const textareaClass =
 const selectClass =
   'h-10 w-full max-w-md rounded-md border border-line bg-card px-3 text-sm text-ink outline-none focus:border-primary'
 
-const INITIAL = {
-  hasGst: true as boolean,
-  gstNo: '27BHFPJ0010E1Z4',
-  registeredName: "ANNAPURNA'S RAJUBHAI DABELIWALE",
-  registeredAddress:
-    'SUNRICH APARTMENT, SHOP NO 1, SAMARTH NAGAR, Nashik, Nashik, Maharashtra, 422005',
-  state: 'Maharashtra',
-  city: 'Bhiwandi',
+type GstForm = {
+  hasGst: boolean
+  gstNo: string
+  registeredName: string
+  registeredAddress: string
+  state: string
+  city: string
+  vatNumber: string
+  pan: string
+  cin: string
+  location: string
+  zipCode: string
+}
+
+const EMPTY: GstForm = {
+  hasGst: false,
+  gstNo: '',
+  registeredName: '',
+  registeredAddress: '',
+  state: '',
+  city: '',
   vatNumber: '',
   pan: '',
   cin: '',
-  location: 'Nashik',
-  zipCode: '422005',
+  location: '',
+  zipCode: '',
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function formFromRecord(data: Record<string, unknown>): GstForm {
+  return {
+    hasGst: Boolean(data.has_gst),
+    gstNo: text(data.gst_no),
+    registeredName: text(data.registered_name),
+    registeredAddress: text(data.registered_address),
+    state: text(data.state),
+    city: text(data.city),
+    vatNumber: text(data.vat_number),
+    pan: text(data.pan),
+    cin: text(data.cin),
+    location: text(data.location),
+    zipCode: text(data.zip_code),
+  }
+}
+
+/** The list plus the saved value, so a value outside the list still shows. */
+function withCurrent(options: string[], current: string): string[] {
+  return current && !options.includes(current) ? [current, ...options] : options
 }
 
 export default function GstInformation() {
   const navigate = useNavigate()
-  const [hasGst, setHasGst] = useState(INITIAL.hasGst)
-  const [gstNo, setGstNo] = useState(INITIAL.gstNo)
+  const { loading, saving, loadError, data, save } = useOutletSettings('gst')
+  const [form, setForm] = useState<GstForm>(EMPTY)
   const [gstEditable, setGstEditable] = useState(false)
-  const [gstVerified, setGstVerified] = useState(true)
-  const [registeredName, setRegisteredName] = useState(INITIAL.registeredName)
-  const [registeredAddress, setRegisteredAddress] = useState(
-    INITIAL.registeredAddress,
-  )
-  const [state, setState] = useState(INITIAL.state)
-  const [city, setCity] = useState(INITIAL.city)
-  const [vatNumber, setVatNumber] = useState(INITIAL.vatNumber)
-  const [pan, setPan] = useState(INITIAL.pan)
-  const [cin, setCin] = useState(INITIAL.cin)
-  const [location, setLocation] = useState(INITIAL.location)
-  const [zipCode, setZipCode] = useState(INITIAL.zipCode)
+  const [gstVerified, setGstVerified] = useState(false)
 
+  // Reload the form whenever the server record changes (first load and after
+  // every save).
+  useEffect(() => {
+    if (!data) return
+    setForm(formFromRecord(data))
+    setGstVerified(Boolean(data.gst_verified))
+    setGstEditable(false)
+  }, [data])
+
+  function update<K extends keyof GstForm>(key: K, value: GstForm[K]) {
+    setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  const { hasGst, gstNo, registeredName, registeredAddress } = form
+  const { state, city, vatNumber, pan, cin, location, zipCode } = form
 
   function goBack() {
     navigate('/management/accounting')
   }
 
   function handleCancel() {
-    setHasGst(INITIAL.hasGst)
-    setGstNo(INITIAL.gstNo)
+    if (data) {
+      setForm(formFromRecord(data))
+      setGstVerified(Boolean(data.gst_verified))
+    }
     setGstEditable(false)
-    setGstVerified(true)
-    setRegisteredName(INITIAL.registeredName)
-    setRegisteredAddress(INITIAL.registeredAddress)
-    setState(INITIAL.state)
-    setCity(INITIAL.city)
-    setVatNumber(INITIAL.vatNumber)
-    setPan(INITIAL.pan)
-    setCin(INITIAL.cin)
-    setLocation(INITIAL.location)
-    setZipCode(INITIAL.zipCode)
     showToast('Changes discarded')
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (hasGst && !gstNo.trim()) {
       showToast('Please enter GST No')
       return
     }
-    if (hasGst && gstEditable) {
-      setGstVerified(true)
-      setGstEditable(false)
+    try {
+      await save({
+        has_gst: hasGst,
+        gst_no: hasGst ? gstNo.trim() : '',
+        registered_name: registeredName.trim(),
+        registered_address: registeredAddress.trim(),
+        state,
+        city,
+        location: location.trim(),
+        zip_code: zipCode.trim(),
+        vat_number: vatNumber.trim(),
+        pan: pan.trim(),
+        cin: cin.trim(),
+      })
+      showToast('GST information saved')
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Failed to save GST information',
+      )
     }
-    showToast('GST information saved')
   }
 
   function handleEditGst() {
     setGstEditable(true)
     setGstVerified(false)
     showToast('Edit GST No and save to re-verify')
+  }
+
+  if (loading && !data) {
+    return (
+      <ReportsPageShell
+        title={
+          <ConfigBreadcrumb
+            onNavigate={goBack}
+            current="GST Information"
+            parent="Accounting"
+          />
+        }
+        activeItem="acct-gst-information"
+      >
+        <div className="py-10 text-center text-sm text-muted">Loading…</div>
+      </ReportsPageShell>
+    )
   }
 
   return (
@@ -157,7 +224,7 @@ export default function GstInformation() {
                   type="radio"
                   name="has-gst"
                   checked={hasGst}
-                  onChange={() => setHasGst(true)}
+                  onChange={() => update('hasGst', true)}
                   className="size-4 accent-primary"
                 />
                 Yes
@@ -167,7 +234,7 @@ export default function GstInformation() {
                   type="radio"
                   name="has-gst"
                   checked={!hasGst}
-                  onChange={() => setHasGst(false)}
+                  onChange={() => update('hasGst', false)}
                   className="size-4 accent-primary"
                 />
                 No
@@ -184,7 +251,7 @@ export default function GstInformation() {
                       type="text"
                       value={gstNo}
                       onChange={(event) =>
-                        setGstNo(event.target.value.toUpperCase())
+                        update('gstNo', event.target.value.toUpperCase())
                       }
                       disabled={!gstEditable}
                       className={`${inputClass} pr-16`}
@@ -229,7 +296,7 @@ export default function GstInformation() {
             <input
               type="text"
               value={registeredName}
-              onChange={(event) => setRegisteredName(event.target.value)}
+              onChange={(event) => update('registeredName', event.target.value)}
               disabled={hasGst && gstVerified && !gstEditable}
               className={`${inputClass} max-w-xl`}
             />
@@ -238,7 +305,7 @@ export default function GstInformation() {
           <ConfigFormRow label="Registered Address For Invoice">
             <textarea
               value={registeredAddress}
-              onChange={(event) => setRegisteredAddress(event.target.value)}
+              onChange={(event) => update('registeredAddress', event.target.value)}
               disabled={hasGst && gstVerified && !gstEditable}
               className={`${textareaClass} max-w-xl`}
               rows={3}
@@ -255,10 +322,11 @@ export default function GstInformation() {
           <ConfigFormRow label="State" align="center">
             <select
               value={state}
-              onChange={(event) => setState(event.target.value)}
+              onChange={(event) => update('state', event.target.value)}
               className={selectClass}
             >
-              {STATE_OPTIONS.map((option) => (
+              <option value="">Select</option>
+              {withCurrent(STATE_OPTIONS, state).map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
@@ -269,10 +337,11 @@ export default function GstInformation() {
           <ConfigFormRow label="City" align="center">
             <select
               value={city}
-              onChange={(event) => setCity(event.target.value)}
+              onChange={(event) => update('city', event.target.value)}
               className={selectClass}
             >
-              {CITY_OPTIONS.map((option) => (
+              <option value="">Select</option>
+              {withCurrent(CITY_OPTIONS, city).map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
@@ -284,7 +353,7 @@ export default function GstInformation() {
             <input
               type="text"
               value={location}
-              onChange={(event) => setLocation(event.target.value)}
+              onChange={(event) => update('location', event.target.value)}
               className={`${inputClass} max-w-md`}
             />
           </ConfigFormRow>
@@ -293,7 +362,7 @@ export default function GstInformation() {
             <input
               type="text"
               value={zipCode}
-              onChange={(event) => setZipCode(event.target.value)}
+              onChange={(event) => update('zipCode', event.target.value)}
               className={`${inputClass} max-w-md`}
             />
           </ConfigFormRow>
@@ -310,7 +379,7 @@ export default function GstInformation() {
             <input
               type="text"
               value={vatNumber}
-              onChange={(event) => setVatNumber(event.target.value)}
+              onChange={(event) => update('vatNumber', event.target.value)}
               className={`${inputClass} max-w-md`}
             />
           </ConfigFormRow>
@@ -319,7 +388,7 @@ export default function GstInformation() {
             <input
               type="text"
               value={pan}
-              onChange={(event) => setPan(event.target.value.toUpperCase())}
+              onChange={(event) => update('pan', event.target.value.toUpperCase())}
               className={`${inputClass} max-w-md`}
             />
           </ConfigFormRow>
@@ -328,14 +397,22 @@ export default function GstInformation() {
             <input
               type="text"
               value={cin}
-              onChange={(event) => setCin(event.target.value.toUpperCase())}
+              onChange={(event) => update('cin', event.target.value.toUpperCase())}
               className={`${inputClass} max-w-md`}
             />
           </ConfigFormRow>
         </div>
       </ConfigSectionCard>
 
-      <ConfigSaveBar onCancel={handleCancel} onSave={handleSave} />
+      {loadError ? (
+        <p className="mb-2 text-sm text-danger">{loadError}</p>
+      ) : null}
+      <ConfigSaveBar
+        onCancel={handleCancel}
+        onSave={() => {
+          if (!saving) void handleSave()
+        }}
+      />
     </ReportsPageShell>
   )
 }

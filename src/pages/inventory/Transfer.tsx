@@ -451,9 +451,6 @@ export default function Transfer() {
       <TransferSettingsDrawer
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        onSave={() => {
-          showToast('Settings saved')
-        }}
       />
       <ConfirmDeleteModal
         open={Boolean(pendingDelete)}

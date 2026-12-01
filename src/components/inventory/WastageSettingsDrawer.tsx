@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Lightbulb, X } from 'lucide-react'
+import { PrimaryButton } from '../menu/MenuActionButtons'
+import { useInventorySettings } from '../../utils/useInventorySettings'
 
 interface WastageSettingsDrawerProps {
   open: boolean
@@ -12,6 +14,23 @@ export function WastageSettingsDrawer({
   onClose,
 }: WastageSettingsDrawerProps) {
   const [amountBasedApproval, setAmountBasedApproval] = useState(false)
+  const { settings, save } = useInventorySettings(open)
+
+  useEffect(() => {
+    if (!settings) return
+    setAmountBasedApproval(
+      settings.preferences.wastage?.amount_based_approval ?? false,
+    )
+  }, [settings])
+
+  async function handleSave() {
+    const saved = await save({
+      preferences: {
+        wastage: { amount_based_approval: amountBasedApproval },
+      },
+    })
+    if (saved) onClose()
+  }
 
   useEffect(() => {
     if (!open) return
@@ -108,7 +127,7 @@ export function WastageSettingsDrawer({
         </div>
 
         <div className="shrink-0 border-t border-line px-5 py-3">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
@@ -116,6 +135,12 @@ export function WastageSettingsDrawer({
             >
               Cancel
             </button>
+            <PrimaryButton
+              disabled={!settings}
+              onClick={() => void handleSave()}
+            >
+              Save
+            </PrimaryButton>
           </div>
         </div>
       </aside>

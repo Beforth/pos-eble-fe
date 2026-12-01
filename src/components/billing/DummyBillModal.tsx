@@ -31,6 +31,8 @@ export interface DummyBillData {
   containerCharge?: number
   customerPaid?: number
   tip?: number
+  /** Bill was marked "It's Paid" — print a PAID mark on the receipt. */
+  isPaid?: boolean
   /** Hide the backward (tax-inclusive) rows from the printed breakdown. */
   printBackwardTax?: boolean
   /**
@@ -156,6 +158,12 @@ export function DummyBillModal({ open, bill, onClose }: DummyBillModalProps) {
                 <span>Payment</span>
                 <span className="uppercase">{bill.paymentLabel}</span>
               </div>
+              {bill.isPaid ? (
+                <div className="flex justify-between gap-2">
+                  <span>Status</span>
+                  <span className="font-bold">PAID</span>
+                </div>
+              ) : null}
               <div className="flex justify-between gap-2 pt-1">
                 <span>Customer</span>
                 <span className="max-w-[160px] truncate text-right font-semibold">
@@ -244,6 +252,11 @@ export function DummyBillModal({ open, bill, onClose }: DummyBillModalProps) {
                 <span>TOTAL</span>
                 <span>₹{formatMoney(bill.total)}</span>
               </div>
+              {bill.isPaid ? (
+                <p className="pt-2 text-center text-base font-bold tracking-widest">
+                  *** PAID ***
+                </p>
+              ) : null}
               {bill.orderType === 'delivery' ? (
                 <>
                   <div className="flex justify-between pt-1">

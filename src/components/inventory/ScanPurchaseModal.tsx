@@ -2,6 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Barcode, Trash2, X } from 'lucide-react'
 import { ConfirmDialog } from '../common/ConfirmDialog'
+import { ApiError } from '../../services/apiClient'
+import { listOutletsApi } from '../../services/outletService'
+import {
+  createPurchaseApi,
+  listAllRawMaterialsApi,
+  listSuppliersApi,
+  type RawMaterial,
+  type Supplier,
+} from '../../services/inventoryService'
 
 interface LineItem {
   id: string
@@ -18,18 +27,23 @@ interface LineItem {
 interface ScanPurchaseModalProps {
   open: boolean
   onClose: () => void
+  outletId: string
   onSave?: () => void
 }
 
-const SUPPLIERS = ['The Bandhan', 'Fresh Mart', 'Daily Dairy', 'Veggie Hub']
-const RAW_MATERIALS = [
-  { name: 'Tomatoes', unit: 'Kg' },
-  { name: 'Onion', unit: 'Kg' },
-  { name: 'Paneer', unit: 'Kg' },
-  { name: 'Milk', unit: 'Ltr' },
-  { name: 'Butter', unit: 'Kg' },
-  { name: 'Flour', unit: 'Kg' },
-]
+/** Units the backend can convert for this material. */
+function unitsFor(material?: RawMaterial) {
+  if (!material) return []
+  const { consumption_unit: base, conversion_purchase_unit: purchase } = material
+  return purchase && purchase.id !== base.id ? [purchase, base] : [base]
+}
+
+function today() {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 10)
+}
 
 function emptyLine(): LineItem {
   return {
@@ -53,23 +67,49 @@ function toNumber(value: string) {
 export function ScanPurchaseModal({
   open,
   onClose,
+  outletId,
   onSave,
 }: ScanPurchaseModalProps) {
   const [purchaseFrom, setPurchaseFrom] = useState<'supplier' | 'restaurant'>(
     'supplier',
   )
   const [supplier, setSupplier] = useState('')
-  const [invoiceDate, setInvoiceDate] = useState('2026-08-10')
+  const [restaurant, setRestaurant] = useState('')
+  const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  const [materials, setMaterials] = useState<RawMaterial[]>([])
+  const [restaurants, setRestaurants] = useState<{ id: string; name: string }[]>(
+    [],
+  )
+  const [saving, setSaving] = useState(false)
+  const [invoiceDate, setInvoiceDate] = useState(today)
   const [scanQuery, setScanQuery] = useState('')
   const [lines, setLines] = useState<LineItem[]>([emptyLine()])
   const [pendingRemove, setPendingRemove] = useState<LineItem | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (!open || !outletId) return
+    const fail = (err: unknown) =>
+      setError(err instanceof ApiError ? err.message : 'Unable to load data')
+    void listSuppliersApi().then(setSuppliers).catch(fail)
+    void listAllRawMaterialsApi(outletId).then(setMaterials).catch(fail)
+    void listOutletsApi()
+      .then((rows) =>
+        setRestaurants(
+          rows
+            .filter((row) => row.encrypted_id !== outletId)
+            .map((row) => ({ id: row.encrypted_id, name: row.outlet_name })),
+        ),
+      )
+      .catch(fail)
+  }, [open, outletId])
+
+  useEffect(() => {
     if (!open) return
     setPurchaseFrom('supplier')
     setSupplier('')
-    setInvoiceDate('2026-08-10')
+    setRestaurant('')
+    setInvoiceDate(today())
     setScanQuery('')
     setLines([emptyLine()])
     setError('')
@@ -121,7 +161,9 @@ export function ScanPurchaseModal({
   function applyScan() {
     const q = scanQuery.trim().toLowerCase()
     if (!q) return
-    const match = RAW_MATERIALS.find((m) => m.name.toLowerCase().includes(q))
+    const match =
+      materials.find((m) => m.name.toLowerCase() === q) ??
+      materials.find((m) => m.name.toLowerCase().includes(q))
     if (!match) {
       setError('No raw material matched that scan')
       return
@@ -132,7 +174,12 @@ export function ScanPurchaseModal({
       if (firstEmpty) {
         return prev.map((line) =>
           line.id === firstEmpty.id
-            ? { ...line, rawMaterial: match.name, unit: match.unit, qty: '1' }
+            ? {
+                ...line,
+                rawMaterial: match.id,
+                unit: unitsFor(match)[0].id,
+                qty: '1',
+              }
             : line,
         )
       }
@@ -140,8 +187,8 @@ export function ScanPurchaseModal({
         ...prev,
         {
           ...emptyLine(),
-          rawMaterial: match.name,
-          unit: match.unit,
+          rawMaterial: match.id,
+          unit: unitsFor(match)[0].id,
           qty: '1',
         },
       ]
@@ -149,24 +196,70 @@ export function ScanPurchaseModal({
     setScanQuery('')
   }
 
-  function handleSave() {
+  async function handleSave() {
+    if (saving) return
     if (purchaseFrom === 'supplier' && !supplier) {
       setError('Please select a supplier')
+      return
+    }
+    if (purchaseFrom === 'restaurant' && !restaurant) {
+      setError('Please select a restaurant')
       return
     }
     if (!invoiceDate) {
       setError('Invoice date is required')
       return
     }
-    const validLine = lines.some(
-      (line) => line.rawMaterial && toNumber(line.qty) > 0,
+    const validLines = lines.filter(
+      (line) => line.rawMaterial && toNumber(line.qty) > 0 && line.unit,
     )
-    if (!validLine) {
-      setError('Add at least one raw material with quantity')
+    if (validLines.length === 0) {
+      setError('Add at least one raw material with qty and unit')
       return
     }
-    onSave?.()
-    onClose()
+    const payloadLines = validLines.map((line) => ({
+      raw_material_id: line.rawMaterial,
+      qty: line.qty,
+      unit_id: line.unit,
+      price: String(toNumber(line.price)),
+      amount: String(
+        toNumber(line.amount) || toNumber(line.qty) * toNumber(line.price),
+      ),
+      cgst: String(toNumber(line.cgst)),
+      sgst: String(toNumber(line.sgst)),
+      igst: String(toNumber(line.igst)),
+    }))
+    let subtotal = 0
+    let tax = 0
+    for (const line of payloadLines) {
+      const amount = Number(line.amount)
+      subtotal += amount
+      tax +=
+        (amount *
+          (Number(line.cgst) + Number(line.sgst) + Number(line.igst))) /
+        100
+    }
+    try {
+      setError('')
+      setSaving(true)
+      await createPurchaseApi(outletId, {
+        source_type: purchaseFrom,
+        supplier_id: purchaseFrom === 'supplier' ? supplier : null,
+        restaurant_id: purchaseFrom === 'restaurant' ? restaurant : null,
+        invoice_date: invoiceDate,
+        subtotal: subtotal.toFixed(3),
+        grand_total: (subtotal + tax).toFixed(3),
+        lines: payloadLines,
+      })
+      onSave?.()
+      onClose()
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : 'Unable to save purchase',
+      )
+    } finally {
+      setSaving(false)
+    }
   }
 
   return createPortal(
@@ -245,9 +338,9 @@ export function ScanPurchaseModal({
                   className="h-10 w-full rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary"
                 >
                   <option value="">Select Supplier</option>
-                  {SUPPLIERS.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
+                  {suppliers.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.name}
                     </option>
                   ))}
                 </select>
@@ -257,8 +350,17 @@ export function ScanPurchaseModal({
                 <label className="mb-1.5 block text-sm font-medium text-ink">
                   Restaurant <span className="text-primary">*</span>
                 </label>
-                <select className="h-10 w-full rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary">
-                  <option>Annapurna&apos;s Rajubhai Dabeliwale — Dadar</option>
+                <select
+                  value={restaurant}
+                  onChange={(event) => setRestaurant(event.target.value)}
+                  className="h-10 w-full rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary"
+                >
+                  <option value="">Select Restaurant</option>
+                  {restaurants.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             )}
@@ -318,19 +420,19 @@ export function ScanPurchaseModal({
                       <select
                         value={line.rawMaterial}
                         onChange={(event) => {
-                          const material = RAW_MATERIALS.find(
-                            (m) => m.name === event.target.value,
+                          const material = materials.find(
+                            (m) => m.id === event.target.value,
                           )
                           updateLine(line.id, {
                             rawMaterial: event.target.value,
-                            unit: material?.unit ?? '',
+                            unit: unitsFor(material)[0]?.id ?? '',
                           })
                         }}
                         className="h-9 w-full min-w-[160px] rounded-md border border-line bg-card px-2 text-sm outline-none focus:border-primary"
                       >
                         <option value="">Select Raw Material</option>
-                        {RAW_MATERIALS.map((material) => (
-                          <option key={material.name} value={material.name}>
+                        {materials.map((material) => (
+                          <option key={material.id} value={material.id}>
                             {material.name}
                           </option>
                         ))}
@@ -356,9 +458,13 @@ export function ScanPurchaseModal({
                         className="h-9 w-24 rounded-md border border-line bg-card px-2 text-sm outline-none focus:border-primary"
                       >
                         <option value="">Unit</option>
-                        <option value="Kg">Kg</option>
-                        <option value="Ltr">Ltr</option>
-                        <option value="Pcs">Pcs</option>
+                        {unitsFor(
+                          materials.find((m) => m.id === line.rawMaterial),
+                        ).map((unit) => (
+                          <option key={unit.id} value={unit.id}>
+                            {unit.name}
+                          </option>
+                        ))}
                       </select>
                     </td>
                     <td className="px-3 py-2">
@@ -468,10 +574,11 @@ export function ScanPurchaseModal({
             </button>
             <button
               type="button"
-              onClick={handleSave}
+              onClick={() => void handleSave()}
+              disabled={saving}
               className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
             >
-              Add Purchase
+              {saving ? 'Saving…' : 'Add Purchase'}
             </button>
           </div>
         </div>
@@ -480,7 +587,9 @@ export function ScanPurchaseModal({
           open={Boolean(pendingRemove)}
           compact
           title="Remove purchase line"
-          target={pendingRemove?.rawMaterial?.trim() || undefined}
+          target={
+          materials.find((m) => m.id === pendingRemove?.rawMaterial)?.name
+        }
           message="This line will be removed from the purchase being recorded."
           note="The purchase is not saved yet — the line can be re-added before saving."
           confirmLabel="Remove"

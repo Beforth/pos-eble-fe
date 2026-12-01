@@ -1,10 +1,12 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { type KotTicket } from '../../mocks/kotViewData'
 import { brand } from '../../theme/brand'
 
 interface KOTPrintTemplateProps {
   ticket: KotTicket
+  /** When true, triggers print immediately and closes after printing. */
+  autoPrint?: boolean
   onClose: () => void
 }
 
@@ -30,8 +32,19 @@ function Divider({ dashed = false }: { dashed?: boolean }) {
   )
 }
 
-export function KOTPrintTemplate({ ticket, onClose }: KOTPrintTemplateProps) {
+export function KOTPrintTemplate({ ticket, autoPrint = false, onClose }: KOTPrintTemplateProps) {
   const handlePrint = () => window.print()
+
+  useEffect(() => {
+    if (!autoPrint) return
+    const timer = window.setTimeout(() => window.print(), 80)
+    const handleAfterPrint = () => onClose()
+    window.addEventListener('afterprint', handleAfterPrint)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('afterprint', handleAfterPrint)
+    }
+  }, [autoPrint, onClose])
 
   const orderTypeLabel =
     ticket.orderType === 'dine-in'
@@ -45,9 +58,34 @@ export function KOTPrintTemplate({ ticket, onClose }: KOTPrintTemplateProps) {
   const totalQty = ticket.items.reduce((sum, i) => sum + i.qty, 0)
 
   return (
-    <div style={outerWrapperStyle}>
+    <div
+      className={autoPrint ? 'direct-kot-print-container' : undefined}
+      style={autoPrint ? undefined : outerWrapperStyle}
+    >
       <style>{`
+        .direct-kot-print-container {
+          position: fixed;
+          left: -9999px;
+          top: 0;
+          width: 302px;
+          height: 0;
+          opacity: 0;
+          overflow: hidden;
+          pointer-events: none;
+          z-index: -9999;
+        }
         @media print {
+          .direct-kot-print-container {
+            position: static !important;
+            left: auto !important;
+            top: auto !important;
+            width: 100% !important;
+            height: auto !important;
+            opacity: 1 !important;
+            overflow: visible !important;
+            pointer-events: auto !important;
+            z-index: auto !important;
+          }
           @page {
             size: 80mm auto;
             margin: 0;
@@ -58,17 +96,18 @@ export function KOTPrintTemplate({ ticket, onClose }: KOTPrintTemplateProps) {
             padding: 0;
           }
           body * {
-            visibility: hidden;
+            visibility: hidden !important;
           }
           #kot-ticket, #kot-ticket * {
-            visibility: visible;
+            visibility: visible !important;
           }
           #kot-ticket {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 72mm;
-            margin: 0 4mm;
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 72mm !important;
+            margin: 0 4mm !important;
+            box-shadow: none !important;
           }
           .no-print {
             display: none !important;
@@ -76,15 +115,17 @@ export function KOTPrintTemplate({ ticket, onClose }: KOTPrintTemplateProps) {
         }
       `}</style>
 
-      <button
-        onClick={onClose}
-        aria-label="Close KOT print preview"
-        data-tooltip="Close print preview"
-        className="no-print"
-        style={closeButtonStyle}
-      >
-        <X size={16} />
-      </button>
+      {!autoPrint && (
+        <button
+          onClick={onClose}
+          aria-label="Close KOT print preview"
+          data-tooltip="Close print preview"
+          className="no-print"
+          style={closeButtonStyle}
+        >
+          <X size={16} />
+        </button>
+      )}
 
       <div id="kot-ticket" style={ticketStyle}>
         <div style={{ textAlign: 'center', marginBottom: 1 }}>
@@ -171,9 +212,11 @@ export function KOTPrintTemplate({ ticket, onClose }: KOTPrintTemplateProps) {
         </div>
       </div>
 
-      <button onClick={handlePrint} className="no-print" style={printButtonStyle}>
-        Print KOT
-      </button>
+      {!autoPrint && (
+        <button onClick={handlePrint} className="no-print" style={printButtonStyle}>
+          Print KOT
+        </button>
+      )}
     </div>
   )
 }

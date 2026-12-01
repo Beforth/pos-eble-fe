@@ -50,6 +50,7 @@ import {
   type InventoryCategory,
   type RawMaterial,
   type Supplier,
+  type OtherDetails,
 } from '../../services/inventoryService'
 
 interface LineItem {
@@ -124,6 +125,11 @@ export default function AddSales() {
   const [selectItemAlertOpen, setSelectItemAlertOpen] = useState(false)
   const [poSelectOpen, setPoSelectOpen] = useState(false)
   const [otherDetailsOpen, setOtherDetailsOpen] = useState(false)
+  const [otherDetails, setOtherDetails] = useState<OtherDetails>({})
+  // dropped from the save if the party is changed afterwards
+  const [poLink, setPoLink] = useState<{ id: string; party: string } | null>(
+    null,
+  )
   const [discountType, setDiscountType] = useState<
     'invoice' | 'raw-material'
   >('invoice')
@@ -246,6 +252,12 @@ export default function AddSales() {
     if (!id || !encryptedOutletId) return
     getSaleApi(encryptedOutletId, id)
       .then((row) => {
+        setOtherDetails(row.other_details ?? {})
+        setPoLink(
+          row.purchase_order_id
+            ? { id: row.purchase_order_id, party: row.restaurant_name ?? '' }
+            : null,
+        )
         setSaleTo(row.source_type === 'supplier' ? 'supplier' : 'restaurant')
         setParty(row.supplier_name || row.restaurant_name || '')
         setInvoiceDate(row.invoice_date)
@@ -435,6 +447,9 @@ export default function AddSales() {
         payment_method: paymentType === 'paid' ? paymentMethod : '',
         update_inventory_stock: updateStock,
         recipient_can_edit: recipientCanEdit,
+        other_details: otherDetails,
+        purchase_order_id:
+          saleTo === 'restaurant' && poLink?.party === party ? poLink.id : null,
         lines: payloadLines,
       }
       if (isEdit && id) await updateSaleApi(encryptedOutletId, id, payload)
@@ -1145,13 +1160,36 @@ export default function AddSales() {
       <SelectPurchaseOrderModal
         open={poSelectOpen}
         onClose={() => setPoSelectOpen(false)}
-        onSelect={(poNumber) => {
-          setInvoiceNo(poNumber)
+        outletId={encryptedOutletId}
+        onSelect={(order) => {
+          setSaleTo('restaurant')
+          setParty(order.buyer_name)
+          setPoLink({ id: order.id, party: order.buyer_name })
+          setInvoiceNo(order.po_number)
+          setLines(
+            order.lines.length
+              ? order.lines.map((line) => ({
+                    id: `line-${line.raw_material_id}-${Math.random()}`,
+                    selected: false,
+                    rawMaterial: line.raw_material_name,
+                    qty: line.qty,
+                    unit: line.unit_name,
+                    price: line.price,
+                    amount: line.amount,
+                    cgst: line.cgst,
+                    sgst: line.sgst,
+                    igst: line.igst,
+                    note: line.note,
+                }))
+              : [emptyLine()],
+          )
           setPoSelectOpen(false)
-          showToast(`Selected ${poNumber}`)
+          showToast(`Selected ${order.po_number}`)
         }}
       />
       <OtherDetailsDrawer
+        value={otherDetails}
+        onChange={setOtherDetails}
         open={otherDetailsOpen}
         onClose={() => setOtherDetailsOpen(false)}
       />

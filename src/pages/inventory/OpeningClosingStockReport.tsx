@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { showToast } from '../../utils/toast'
 import { downloadCsv } from '../../utils/exportCsv'
-import { ChevronDown, FileText, Search } from 'lucide-react'
+import { ChevronDown, Download, Search, X } from 'lucide-react'
 import { InventoryPageShell } from '../../components/layout/InventoryPageShell'
 import { SearchableSelect } from '../../components/inventory/SearchableSelect'
-import { OutlineButton } from '../../components/menu/MenuActionButtons'
 import { PaginationControls } from '../../components/common/PaginationControls'
 import { useAuth } from '../../auth/AuthContext'
 import { useInventoryMasters } from '../../state/InventoryMastersContext'
@@ -19,12 +18,51 @@ import {
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
+const num = (value: string) => {
+  const n = parseFloat(value)
+  return Number.isFinite(n) ? n : 0
+}
+const fmtQty = (value: number) =>
+  value.toLocaleString('en-IN', { maximumFractionDigits: 3 })
+const fmtMoney = (value: number) =>
+  value.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+
+const DATE_INPUT =
+  'h-9 rounded-md border border-line bg-card px-2 text-sm text-ink outline-none focus:border-primary'
+
+/** Closing vs opening value, shown as a coloured pill. */
+function ChangePill({ opening, closing }: { opening: number; closing: number }) {
+  const diff = closing - opening
+  if (Math.abs(diff) < 0.005) {
+    return (
+      <span className="rounded-full bg-page px-2 py-0.5 text-xs font-medium text-muted">
+        No change
+      </span>
+    )
+  }
+  const up = diff > 0
+  const pct = opening > 0 ? ` (${Math.abs((diff / opening) * 100).toFixed(1)}%)` : ''
+  return (
+    <span
+      className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+        up ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'
+      }`}
+    >
+      {up ? '▲' : '▼'} ₹{fmtMoney(Math.abs(diff))}
+      {pct}
+    </span>
+  )
+}
+
 function ExportMenu({
   onExportPage,
   onExportAll,
 }: {
-  onExportPage?: () => void
-  onExportAll?: () => void
+  onExportPage: () => void
+  onExportAll: () => void
 }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -45,11 +83,11 @@ function ExportMenu({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
+        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover"
       >
-        <FileText size={15} className="text-muted" />
+        <Download size={15} />
         Export
-        <ChevronDown size={14} className="text-muted" />
+        <ChevronDown size={14} />
       </button>
       {open ? (
         <ul className="absolute right-0 z-40 mt-1.5 min-w-[180px] overflow-hidden rounded-md border border-line bg-card py-1 shadow-lg">
@@ -57,7 +95,7 @@ function ExportMenu({
             <button
               type="button"
               onClick={() => {
-                onExportPage?.()
+                onExportPage()
                 setOpen(false)
               }}
               className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-page"
@@ -69,7 +107,7 @@ function ExportMenu({
             <button
               type="button"
               onClick={() => {
-                onExportAll?.()
+                onExportAll()
                 setOpen(false)
               }}
               className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-page"
@@ -147,6 +185,16 @@ export default function OpeningClosingStockReport() {
   const activePage = Math.min(page, totalPages)
   const pageRows = rows.slice((activePage - 1) * pageSize, activePage * pageSize)
 
+  const totals = useMemo(() => {
+    let opening = 0
+    let closing = 0
+    for (const row of rows) {
+      opening += num(row.opening_value)
+      closing += num(row.closing_value)
+    }
+    return { opening, closing }
+  }, [rows])
+
   function handleSearch() {
     setApplied({ query: rawMaterial, category, fromDate, toDate })
     setPage(1)
@@ -193,8 +241,8 @@ export default function OpeningClosingStockReport() {
 
   return (
     <InventoryPageShell activeItem="other-reports">
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Title + one-line toolbar */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-bold text-ink">
           Opening - Closing Stock Report
         </h1>
@@ -204,21 +252,26 @@ export default function OpeningClosingStockReport() {
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4">
-        <div className="min-w-[160px] flex-1">
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            Raw Material
-          </label>
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-card p-2">
+        <div className="relative min-w-[200px] flex-1">
+          <Search
+            size={15}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
+          />
           <input
             type="text"
             value={rawMaterial}
+            placeholder="Search raw material…"
             onChange={(event) => setRawMaterial(event.target.value)}
-            className="h-10 w-full rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') handleSearch()
+            }}
+            className="h-9 w-full rounded-md border border-line bg-card pl-8 pr-2 text-sm text-ink outline-none focus:border-primary"
           />
         </div>
-        <div className="min-w-[180px] flex-1">
+        <div className="w-[190px]">
           <SearchableSelect
-            label="Category"
+            label=""
             value={category}
             options={categoryOptions}
             placeholder="All"
@@ -227,99 +280,139 @@ export default function OpeningClosingStockReport() {
             onChange={setCategory}
           />
         </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            From Date
-          </label>
+        <div className="flex items-center gap-1.5">
           <input
             type="date"
             value={fromDate}
+            max={toDate}
+            aria-label="From date"
             onChange={(event) => setFromDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-2.5 text-sm outline-none focus:border-primary"
+            className={DATE_INPUT}
           />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            To Date
-          </label>
+          <span className="text-sm text-muted">to</span>
           <input
             type="date"
             value={toDate}
+            min={fromDate}
+            aria-label="To date"
             onChange={(event) => setToDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-2.5 text-sm outline-none focus:border-primary"
+            className={DATE_INPUT}
           />
         </div>
-        <OutlineButton onClick={handleSearch}>
-          Search
-        </OutlineButton>
-        <OutlineButton variant="gray" onClick={handleClear}>
-          Clear
-        </OutlineButton>
+        <button
+          type="button"
+          onClick={handleSearch}
+          className="h-9 rounded-md bg-ink px-4 text-sm font-medium text-card hover:opacity-90"
+        >
+          Apply
+        </button>
+        <button
+          type="button"
+          onClick={handleClear}
+          className="inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-sm font-medium text-muted hover:bg-page hover:text-ink"
+        >
+          <X size={14} />
+          Reset
+        </button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-line bg-card">
+      {/* Report table */}
+      <div className="overflow-hidden rounded-lg border border-line bg-card">
         <div className="overflow-x-auto">
-          <table className="min-w-[900px] w-full text-left text-sm">
-            <thead className="border-b border-line bg-page text-xs font-semibold text-ink">
-              <tr>
-                <th className="px-3 py-2.5">Raw Material</th>
-                <th className="px-3 py-2.5">Unit</th>
-                <th className="px-3 py-2.5 text-right">Opening Qty</th>
-                <th className="px-3 py-2.5 text-right">Opening Value (₹)</th>
-                <th className="px-3 py-2.5 text-right">Avg Purchase Price (₹)</th>
-                <th className="px-3 py-2.5 text-right">Closing Qty</th>
-                <th className="px-3 py-2.5 text-right">Closing Value (₹)</th>
+          <table className="w-full min-w-[820px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-line bg-page text-xs uppercase tracking-wide text-muted">
+                <th className="px-4 py-2.5 font-semibold">Raw Material</th>
+                <th className="px-3 py-2.5 text-right font-semibold">Opening</th>
+                <th className="px-3 py-2.5 text-right font-semibold">
+                  Avg Price
+                </th>
+                <th className="px-3 py-2.5 text-right font-semibold">Closing</th>
+                <th className="px-4 py-2.5 text-right font-semibold">
+                  Value Change
+                </th>
               </tr>
             </thead>
             <tbody>
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-16 text-center">
-                    {loading ? (
-                      <span className="text-sm text-muted">
-                        Loading report…
-                      </span>
-                    ) : (
-                      <span className="flex flex-col items-center">
-                        <span className="relative mb-4 text-muted">
-                          <FileText
-                            size={56}
-                            strokeWidth={1.25}
-                            className="text-muted/50"
-                          />
-                          <Search
-                            size={24}
-                            className="absolute -bottom-1 -right-2 rounded-full bg-card p-0.5 text-muted"
-                          />
-                        </span>
-                        <span className="text-base font-semibold text-ink">
-                          Opening/Closing Report Record Not Found
-                        </span>
-                      </span>
-                    )}
+                  <td colSpan={5} className="px-3 py-14 text-center">
+                    <span className="text-sm text-muted">
+                      {loading
+                        ? 'Loading report…'
+                        : 'No stock records found for these filters.'}
+                    </span>
                   </td>
                 </tr>
               ) : (
-                pageRows.map((row, index) => (
+                pageRows.map((row) => (
                   <tr
                     key={row.raw_material_id}
-                    className={`border-b border-line last:border-b-0 ${
-                      index % 2 === 1 ? 'bg-page/50' : 'bg-card'
-                    }`}
+                    className="border-b border-line last:border-b-0 hover:bg-page/60"
                   >
-                    <td className="px-3 py-2 font-medium text-ink">
-                      {row.raw_material_name}
+                    <td className="px-4 py-2.5">
+                      <div className="font-medium text-ink">
+                        {row.raw_material_name}
+                      </div>
+                      <div className="text-xs text-muted">{row.unit_name}</div>
                     </td>
-                    <td className="px-3 py-2">{row.unit_name}</td>
-                    <td className="px-3 py-2 text-right">{row.opening_qty}</td>
-                    <td className="px-3 py-2 text-right">{row.opening_value}</td>
-                    <td className="px-3 py-2 text-right">{row.avg_price}</td>
-                    <td className="px-3 py-2 text-right">{row.closing_qty}</td>
-                    <td className="px-3 py-2 text-right">{row.closing_value}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      <div className="text-ink">
+                        {fmtQty(num(row.opening_qty))}{' '}
+                        <span className="text-xs text-muted">
+                          {row.unit_name}
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted">
+                        ₹{fmtMoney(num(row.opening_value))}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink">
+                      ₹{fmtMoney(num(row.avg_price))}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      <div className="font-semibold text-ink">
+                        {fmtQty(num(row.closing_qty))}{' '}
+                        <span className="text-xs font-normal text-muted">
+                          {row.unit_name}
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted">
+                        ₹{fmtMoney(num(row.closing_value))}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <ChangePill
+                        opening={num(row.opening_value)}
+                        closing={num(row.closing_value)}
+                      />
+                    </td>
                   </tr>
                 ))
               )}
             </tbody>
+            {rows.length > 0 ? (
+              <tfoot>
+                <tr className="border-t border-line bg-page text-sm font-semibold text-ink">
+                  <td className="px-4 py-2.5">
+                    Total · {rows.length.toLocaleString('en-IN')} items
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    ₹{fmtMoney(totals.opening)}
+                  </td>
+                  <td />
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    ₹{fmtMoney(totals.closing)}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <ChangePill
+                      opening={totals.opening}
+                      closing={totals.closing}
+                    />
+                  </td>
+                </tr>
+              </tfoot>
+            ) : null}
           </table>
         </div>
         <PaginationControls

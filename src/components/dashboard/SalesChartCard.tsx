@@ -29,8 +29,9 @@ interface ChannelDef {
 
 const DEFAULT_CHANNELS: ChannelDef[] = [
   { key: 'dineIn', label: 'Dine In', color: theme.colors.primary },
-  { key: 'online', label: 'Delivery', color: theme.colors.success },
   { key: 'parcel', label: 'Parcel', color: theme.colors.accent },
+  { key: 'delivery', label: 'Delivery', color: theme.colors.success },
+  { key: 'online', label: 'Online', color: theme.colors.deep },
 ]
 
 const CHART_OPTIONS: {
@@ -301,10 +302,6 @@ export function SalesChartCard({
         <span className="flex items-center gap-1.5 text-success">
           <span className="size-2 rounded-full bg-success" />
           {status.successful} Successful
-        </span>
-        <span className="flex items-center gap-1.5 text-muted">
-          <span className="size-2 rounded-full bg-muted/50" />
-          {status.complementary} Complementary
         </span>
         <span className="flex items-center gap-1.5 text-muted">
           <span className="size-2 rounded-full bg-muted/40" />

@@ -9,12 +9,16 @@ import {
   OutlineButton,
   PrimaryButton,
 } from '../../components/menu/MenuActionButtons'
+import { useAuth } from '../../auth/AuthContext'
+import { useFinanceQuery } from '../../hooks/useFinanceQuery'
 import {
-  FINANCE_TRANSACTIONS,
-  TRANSACTION_TOTALS,
+  downloadFinanceTransactionsApi,
+  getFinanceTransactionsApi,
+  lastDaysRange,
   type FinanceTransaction,
+  type TransactionQuery,
   type TransactionTab,
-} from '../../mocks/financeTransactionsData'
+} from '../../services/financeService'
 import { formatNumber } from '../../utils/format'
 
 const PAGE_SIZE = 10
@@ -38,31 +42,25 @@ const ONLINE_SUB_TABS = [
   { id: 'others', label: 'Others' },
 ] as const
 
-function matchesTab(row: FinanceTransaction, tab: TransactionTab, onlineSub: string) {
-  if (tab === 'all') return true
-  if (tab === 'cash') return row.paymentType === 'Cash'
-  if (tab === 'card-upi') return false
-  if (tab === 'wallet') return false
-  if (tab === 'online') {
-    if (onlineSub === 'online') return row.paymentType === 'Online'
-    return row.paymentType.startsWith('Other')
-  }
-  return true
-}
+const NO_ROWS: FinanceTransaction[] = []
 
 export default function FinanceTransactions() {
   const [tab, setTab] = useState<TransactionTab>('all')
   const [cardSub, setCardSub] =
-    useState<(typeof CARD_SUB_TABS)[number]['id']>('edc')
+    useState<(typeof CARD_SUB_TABS)[number]['id']>('non-integrated')
   const [onlineSub, setOnlineSub] =
     useState<(typeof ONLINE_SUB_TABS)[number]['id']>('online')
-  const [fromDate, setFromDate] = useState('2026-07-28')
-  const [toDate, setToDate] = useState('2026-08-12')
+  const { encryptedOutletId } = useAuth()
+  const defaultRange = useMemo(() => lastDaysRange(15), [])
+  const [fromDate, setFromDate] = useState(defaultRange.from)
+  const [toDate, setToDate] = useState(defaultRange.to)
   const [billStatus, setBillStatus] = useState('Success')
   const [orderType, setOrderType] = useState('All')
   const [subOrderType, setSubOrderType] = useState('All')
   const [paymentType, setPaymentType] = useState('All')
   const [billNo, setBillNo] = useState('')
+  const [appliedFrom, setAppliedFrom] = useState(defaultRange.from)
+  const [appliedTo, setAppliedTo] = useState(defaultRange.to)
   const [appliedBillNo, setAppliedBillNo] = useState('')
   const [appliedStatus, setAppliedStatus] = useState('Success')
   const [appliedOrderType, setAppliedOrderType] = useState('All')
@@ -70,59 +68,42 @@ export default function FinanceTransactions() {
   const [appliedPaymentType, setAppliedPaymentType] = useState('All')
   const [page, setPage] = useState(1)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [downloading, setDownloading] = useState(false)
 
   const showClassicFilters = tab === 'all' || tab === 'cash'
   const showSearchBar = tab === 'card-upi' || tab === 'wallet' || tab === 'online'
 
-  const filtered = useMemo(() => {
-    return FINANCE_TRANSACTIONS.filter((row) => {
-      if (!matchesTab(row, tab, onlineSub)) return false
-      if (
-        appliedStatus !== 'All' &&
-        row.status.toLowerCase() !== appliedStatus.toLowerCase()
-      ) {
-        return false
-      }
-      if (appliedOrderType !== 'All' && row.orderType !== appliedOrderType) {
-        return false
-      }
-      if (
-        appliedSubOrderType !== 'All' &&
-        row.subOrderType !== appliedSubOrderType
-      ) {
-        return false
-      }
-      if (
-        appliedPaymentType !== 'All' &&
-        row.paymentType !== appliedPaymentType
-      ) {
-        return false
-      }
-      if (
-        appliedBillNo &&
-        !row.billNo.toLowerCase().includes(appliedBillNo.toLowerCase())
-      ) {
-        return false
-      }
-      return true
-    })
-  }, [
+  // Every tab shows real bills from the API; the server does the filtering so
+  // the counts and amounts are for all matching bills, not just this page.
+  const query: TransactionQuery = {
+    from: appliedFrom,
+    to: appliedTo,
     tab,
-    onlineSub,
-    appliedStatus,
-    appliedOrderType,
-    appliedSubOrderType,
-    appliedPaymentType,
-    appliedBillNo,
-  ])
+    sub: tab === 'card-upi' ? cardSub : tab === 'online' ? onlineSub : undefined,
+    status: appliedStatus,
+    orderType: appliedOrderType,
+    subOrderType: appliedSubOrderType,
+    paymentType: appliedPaymentType,
+    billNo: appliedBillNo,
+  }
+  const { data, loading, error, reload } = useFinanceQuery(
+    encryptedOutletId ? () => getFinanceTransactionsApi(encryptedOutletId, query) : null,
+    JSON.stringify([encryptedOutletId, query]),
+  )
+  const rowsForTable = data?.rows ?? NO_ROWS
+  const displayTotal = data?.count ?? 0
 
-  const displayTotal =
-    tab === 'card-upi' || tab === 'wallet'
-      ? 0
-      : Math.max(TRANSACTION_TOTALS[tab], filtered.length)
-
-  const rowsForTable =
-    tab === 'card-upi' || tab === 'wallet' ? [] : filtered
+  async function handleDownload() {
+    if (!encryptedOutletId || downloading) return
+    setDownloading(true)
+    try {
+      await downloadFinanceTransactionsApi(encryptedOutletId, query)
+    } catch (downloadError) {
+      showToast(downloadError instanceof Error ? downloadError.message : 'The download failed.')
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   const { sortKey, sortDir, toggleSort, visible } = useListQuery(
     rowsForTable,
@@ -165,6 +146,8 @@ export default function FinanceTransactions() {
 
 
   function handleSearch() {
+    setAppliedFrom(fromDate)
+    setAppliedTo(toDate)
     setAppliedBillNo(billNo.trim())
     setAppliedStatus(billStatus)
     setAppliedOrderType(orderType)
@@ -174,8 +157,10 @@ export default function FinanceTransactions() {
   }
 
   function handleClear() {
-    setFromDate('2026-07-28')
-    setToDate('2026-08-12')
+    setFromDate(defaultRange.from)
+    setToDate(defaultRange.to)
+    setAppliedFrom(defaultRange.from)
+    setAppliedTo(defaultRange.to)
     setBillStatus(tab === 'all' ? 'Success' : 'All')
     setOrderType('All')
     setSubOrderType('All')
@@ -195,7 +180,7 @@ export default function FinanceTransactions() {
     setBillStatus(next === 'all' ? 'Success' : 'All')
     setAppliedStatus(next === 'all' ? 'Success' : 'All')
     if (next === 'online') setOnlineSub('online')
-    if (next === 'card-upi') setCardSub('edc')
+    if (next === 'card-upi') setCardSub('non-integrated')
   }
 
   return (
@@ -220,11 +205,12 @@ export default function FinanceTransactions() {
         </div>
         <button
           type="button"
-          onClick={() => showToast('Download started')}
-          className="mb-2 inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
+          onClick={() => void handleDownload()}
+          disabled={downloading}
+          className="mb-2 inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page disabled:opacity-60"
         >
           <Download size={15} />
-          Download
+          {downloading ? 'Downloading...' : 'Download'}
         </button>
       </div>
 
@@ -234,7 +220,10 @@ export default function FinanceTransactions() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setCardSub(item.id)}
+              onClick={() => {
+                setCardSub(item.id)
+                setPage(1)
+              }}
               className={`relative px-3 py-2 text-sm font-medium ${
                 cardSub === item.id
                   ? 'text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-ink'
@@ -297,32 +286,26 @@ export default function FinanceTransactions() {
             <FilterSelect
               label="Bill Status"
               value={billStatus}
-              options={['All', 'Success', 'Failed', 'Cancelled']}
+              options={['All', 'Success', 'Cancelled']}
               onChange={setBillStatus}
             />
             <FilterSelect
               label="Order Type"
               value={orderType}
-              options={['All', 'Delivery', 'Take Away', 'Dine In']}
+              options={['All', 'Dine In', 'Delivery', 'Pick Up']}
               onChange={setOrderType}
             />
             <FilterSelect
               label="Sub Order Type"
               value={subOrderType}
-              options={[
-                'All',
-                'Home Delivery',
-                'Parcel',
-                'Swiggy',
-                'Zomato',
-              ]}
+              options={['All', ...(data?.subOrderTypes ?? [])]}
               onChange={setSubOrderType}
             />
             {tab === 'all' ? (
               <FilterSelect
                 label="Payment Type"
                 value={paymentType}
-                options={['All', 'Cash', 'Other (UPI)', 'Online']}
+                options={['All', ...(data?.paymentTypes ?? [])]}
                 onChange={setPaymentType}
               />
             ) : null}
@@ -437,7 +420,26 @@ export default function FinanceTransactions() {
               </tr>
             </thead>
             <tbody>
-              {pageRows.length === 0 ? (
+              {error ? (
+                <tr>
+                  <td colSpan={16} className="px-3 py-16 text-center">
+                    <p className="text-sm font-semibold text-ink">{error}</p>
+                    <button
+                      type="button"
+                      onClick={reload}
+                      className="mt-3 inline-flex h-9 items-center rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
+                    >
+                      Try again
+                    </button>
+                  </td>
+                </tr>
+              ) : loading && !data ? (
+                <tr>
+                  <td colSpan={16} className="px-3 py-16 text-center text-sm text-muted">
+                    Loading transactions...
+                  </td>
+                </tr>
+              ) : pageRows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={16}
@@ -449,8 +451,48 @@ export default function FinanceTransactions() {
                     <p className="text-sm font-semibold text-ink">
                       No Transaction Data Available
                     </p>
+                    {tab === 'card-upi' && cardSub !== 'non-integrated' ? (
+                      <p className="mt-1 text-xs text-muted">
+                        Card machine and QR payments are not connected yet. Card and UPI
+                        bills are under Non-integrated.
+                      </p>
+                    ) : null}
                   </td>
                 </tr>
+              ) : tab === 'card-upi' ? (
+                pageRows.map((row, index) => (
+                  <tr
+                    key={row.id}
+                    className={`border-b border-line last:border-b-0 ${
+                      index % 2 === 1 ? 'bg-page/50' : 'bg-card'
+                    }`}
+                  >
+                    <td className="px-3 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => showToast(`Opening bill ${row.billNo}`)}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {row.billNo}
+                      </button>
+                    </td>
+                    <td className="px-3 py-2.5 text-ink">{row.orderDate}</td>
+                    <td className="px-3 py-2.5 text-muted">—</td>
+                    <td className="px-3 py-2.5 text-muted">—</td>
+                    <td className="px-3 py-2.5 text-muted">{row.serviceProvider || '—'}</td>
+                    <td className="px-3 py-2.5 text-ink">{row.paymentType}</td>
+                    <td className="px-3 py-2.5 text-muted">—</td>
+                    <td className="px-3 py-2.5 text-right text-ink">{formatNumber(row.tax)}</td>
+                    <td className="px-3 py-2.5 text-right text-ink">{formatNumber(row.discount)}</td>
+                    <td className="px-3 py-2.5 text-right font-medium text-ink">{formatNumber(row.total)}</td>
+                    <td className="px-3 py-2.5 text-right text-ink">{formatNumber(row.tip)}</td>
+                    <td className="px-3 py-2.5 text-right text-muted">—</td>
+                    <td className="px-3 py-2.5 text-right text-muted">—</td>
+                    <td className="px-3 py-2.5 text-ink">{row.status}</td>
+                    <td className="px-3 py-2.5 text-muted">—</td>
+                    <td className="px-3 py-2.5 text-muted">—</td>
+                  </tr>
+                ))
               ) : tab === 'wallet' || tab === 'online' ? (
                 pageRows.map((row, index) => (
                   <tr
@@ -540,7 +582,9 @@ export default function FinanceTransactions() {
               : `Showing ${(currentPage - 1) * PAGE_SIZE + 1} to ${Math.min(
                   currentPage * PAGE_SIZE,
                   rowsForTable.length,
-                )} of ${displayTotal} transactions`}
+                )} of ${displayTotal} transactions${
+                  data ? ` · Rs. ${formatNumber(data.totals[tab])}` : ''
+                }${data?.truncated ? ' (list cut short, narrow the dates)' : ''}`}
           </p>
           {rowsForTable.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1">

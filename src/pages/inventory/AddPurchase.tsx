@@ -42,6 +42,8 @@ import {
   updatePurchaseApi,
   type RawMaterial,
   type Supplier,
+  listAllPurchaseOrdersApi,
+  type PurchaseOrder,
 } from '../../services/inventoryService'
 import { downloadCsv } from '../../utils/downloadFile'
 
@@ -57,6 +59,8 @@ interface LineItem {
   sgst: string
   igst: string
   note: string
+  batchNo?: string
+  expiryDate?: string
 }
 
 function emptyLine(): LineItem {
@@ -90,6 +94,8 @@ export default function AddPurchase() {
   const { encryptedOutletId, hasPermission } = useAuth()
   const canWrite = hasPermission(INV_PURCHASE_WRITE_PERMISSION)
   const isEdit = Boolean(id)
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
+  const [purchaseOrderId, setPurchaseOrderId] = useState('')
   const { units, loadMasters } = useInventoryMasters()
   const [purchaseFrom, setPurchaseFrom] = useState<'supplier' | 'restaurant'>(
     'supplier',
@@ -217,6 +223,7 @@ export default function AddPurchase() {
         setRestaurant(row.restaurant_name ?? '')
         setInvoiceDate(row.invoice_date)
         setInvoiceNo(row.invoice_number)
+        setPurchaseOrderId(row.purchase_order_id ?? '')
         setDiscount(Number(row.discount) || 0)
         setOtherCharges(Number(row.other_charges) || 0)
         setOtherTaxes(Number(row.other_taxes) || 0)
@@ -236,6 +243,8 @@ export default function AddPurchase() {
                 sgst: line.sgst,
                 igst: line.igst,
                 note: line.note,
+                batchNo: line.batch_no,
+                expiryDate: line.expiry_date ?? '',
               }))
             : [emptyLine()],
         )
@@ -246,6 +255,19 @@ export default function AddPurchase() {
         )
       })
   }, [id, encryptedOutletId])
+
+  useEffect(() => {
+    if (!encryptedOutletId) return
+    void listAllPurchaseOrdersApi(encryptedOutletId)
+      .then(setPurchaseOrders)
+      .catch(() => setPurchaseOrders([]))
+  }, [encryptedOutletId])
+
+  const partyOrders = purchaseOrders.filter((row) =>
+    purchaseFrom === 'supplier'
+      ? row.source_type === 'supplier' && row.supplier_name === supplier
+      : row.source_type === 'restaurant' && row.restaurant_name === restaurant,
+  )
 
   function updateLine(id: string, patch: Partial<LineItem>) {
     setLines((prev) =>
@@ -370,6 +392,8 @@ export default function AddPurchase() {
         sgst: line.sgst || '0',
         igst: line.igst || '0',
         note: line.note,
+        batch_no: line.batchNo ?? '',
+        expiry_date: line.expiryDate || null,
       }
     })
     try {
@@ -387,6 +411,10 @@ export default function AddPurchase() {
             : null,
         invoice_date: invoiceDate,
         invoice_number: invoiceNo,
+        // an order picked for another party no longer applies
+        purchase_order_id: partyOrders.some((row) => row.id === purchaseOrderId)
+          ? purchaseOrderId
+          : null,
         subtotal: String(totals.subTotal),
         discount: String(discount),
         other_charges: String(otherCharges),
@@ -493,6 +521,25 @@ export default function AddPurchase() {
             />
           </div>
         )}
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium text-ink">
+            Purchase Order
+          </span>
+          <select
+            value={purchaseOrderId}
+            onChange={(event) => setPurchaseOrderId(event.target.value)}
+            className="h-10 w-full rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary"
+          >
+            <option value="">
+              {partyOrders.length ? 'Not against a PO' : 'No PO for this party'}
+            </option>
+            {partyOrders.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.po_number} · {row.delivery_date}
+              </option>
+            ))}
+          </select>
+        </label>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-ink">
             Invoice Date <span className="text-primary">*</span>
@@ -604,6 +651,7 @@ export default function AddPurchase() {
               <th className="px-3 py-3">Price</th>
               <th className="px-3 py-3">Amount</th>
               <th className="px-3 py-3">Tax (%)</th>
+              <th className="px-3 py-3">Batch / Expiry</th>
               <th className="px-3 py-3">Action</th>
             </tr>
           </thead>
@@ -797,6 +845,30 @@ export default function AddPurchase() {
                         updateLine(line.id, { igst: event.target.value })
                       }
                       className="h-9 w-[68px] rounded-md border border-line px-1.5 text-xs outline-none focus:border-primary"
+                    />
+                  </div>
+                </td>
+                <td className="px-3 py-3">
+                  <div className="flex gap-1">
+                    <input
+                      type="text"
+                      maxLength={32}
+                      placeholder="Batch No"
+                      aria-label="Batch number"
+                      value={line.batchNo ?? ''}
+                      onChange={(event) =>
+                        updateLine(line.id, { batchNo: event.target.value })
+                      }
+                      className="h-9 w-24 rounded-md border border-line px-1.5 text-xs outline-none focus:border-primary"
+                    />
+                    <input
+                      type="date"
+                      aria-label="Expiry date"
+                      value={line.expiryDate ?? ''}
+                      onChange={(event) =>
+                        updateLine(line.id, { expiryDate: event.target.value })
+                      }
+                      className="h-9 rounded-md border border-line px-1.5 text-xs outline-none focus:border-primary"
                     />
                   </div>
                 </td>

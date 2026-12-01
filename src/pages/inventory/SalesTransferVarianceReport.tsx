@@ -1,108 +1,64 @@
-import { useState } from 'react'
-
-import { InventoryPageShell } from '../../components/layout/InventoryPageShell'
-import { SearchableSelect } from '../../components/inventory/SearchableSelect'
 import {
-  DisabledExportButton,
-  REPORT_UNAVAILABLE_MESSAGE,
-  ReportEmptyState,
-  ReportUnavailableNotice,
-} from '../../components/inventory/ReportUnavailableNotice'
-import { OutlineButton } from '../../components/menu/MenuActionButtons'
+  FilteredReportPage,
+  type ReportFilter,
+} from '../../components/inventory/FilteredReportPage'
+import {
+  getSalesTransferVarianceApi,
+  type VarianceRow,
+} from '../../services/inventoryService'
+import { isoOffset } from '../../utils/reportDates'
 
-const TYPE_OPTIONS = [
-  'With Purchase Order',
-  'With Direct Sales / Transfer',
+const FILTERS: ReportFilter[] = [
+  {
+    key: 'mode',
+    label: 'Type',
+    type: 'select',
+    initial: 'po',
+    options: [
+      { value: 'po', label: 'With Purchase Order' },
+      { value: 'direct', label: 'With Direct Sales / Transfer' },
+    ],
+  },
+  { key: 'date_from', label: 'From Date', type: 'date', initial: isoOffset(-30) },
+  { key: 'date_to', label: 'To Date', type: 'date', initial: isoOffset(0) },
 ]
 
-const FROM_OPTIONS = [
-  'All',
-  'Local Suppliers',
-  'Wholesale Market',
-  'Dairy Vendors',
-  'Other Restaurant',
-]
-
-const DEFAULT_DATE = '2026-08-11'
+const fetchRows = (outletId: string, values: Record<string, string>) =>
+  getSalesTransferVarianceApi(outletId, {
+    mode: values.mode,
+    date_from: values.date_from,
+    date_to: values.date_to,
+  })
 
 export default function SalesTransferVarianceReport() {
-  const [fromDate, setFromDate] = useState(DEFAULT_DATE)
-  const [toDate, setToDate] = useState(DEFAULT_DATE)
-  const [type, setType] = useState('With Purchase Order')
-  const [from, setFrom] = useState('All')
-
-  function handleClear() {
-    setFromDate(DEFAULT_DATE)
-    setToDate(DEFAULT_DATE)
-    setType('With Purchase Order')
-    setFrom('All')
-  }
-
   return (
-    <InventoryPageShell activeItem="other-reports">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-ink">
-          Sales And Transfer Variance Report
-        </h1>
-        <DisabledExportButton />
-      </div>
-
-      <ReportUnavailableNotice />
-
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4">
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            From Date
-          </label>
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(event) => setFromDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-2.5 text-sm outline-none focus:border-primary"
-          />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            To Date
-          </label>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(event) => setToDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-2.5 text-sm outline-none focus:border-primary"
-          />
-        </div>
-        <div className="min-w-[220px]">
-          <SearchableSelect
-            label="Type"
-            value={type}
-            options={TYPE_OPTIONS}
-            placeholder="With Purchase Order"
-            searchPlaceholder="Search"
-            includePlaceholderOption={false}
-            onChange={setType}
-          />
-        </div>
-        <div className="min-w-[140px]">
-          <SearchableSelect
-            label="From"
-            value={from}
-            options={FROM_OPTIONS}
-            placeholder="All"
-            searchPlaceholder="Search"
-            includePlaceholderOption={false}
-            onChange={setFrom}
-          />
-        </div>
-        <OutlineButton disabled title={REPORT_UNAVAILABLE_MESSAGE}>
-          Search
-        </OutlineButton>
-        <OutlineButton variant="gray" onClick={handleClear}>
-          Clear
-        </OutlineButton>
-      </div>
-
-      <ReportEmptyState title="Sales And Transfer Variance Report Record Not Found" />
-    </InventoryPageShell>
+    <FilteredReportPage<VarianceRow>
+      title="Sales And Transfer Variance Report"
+      note="With PO: ordered vs sold or transferred. Direct (up to 31 days): sent by you vs recorded as purchased by that outlet."
+      fileName="sales-transfer-variance"
+      filters={FILTERS}
+      fetchRows={fetchRows}
+      groupBy={{ label: 'Outlet', value: (row) => row.party_name }}
+      headers={[
+        'PO Number',
+        'Outlet',
+        'Raw Material',
+        'Unit',
+        'Ordered / Sent Qty',
+        'Sent / Received Qty',
+        'Variance Qty',
+        'Variance Amount (₹)',
+      ]}
+      toCells={(row) => [
+        row.po_number || '—',
+        row.party_name,
+        row.raw_material_name,
+        row.unit_name,
+        row.expected_qty,
+        row.actual_qty,
+        row.variance_qty,
+        row.variance_amount,
+      ]}
+    />
   )
 }

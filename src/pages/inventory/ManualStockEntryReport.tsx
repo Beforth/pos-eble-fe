@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { showToast } from '../../utils/toast'
 import { downloadCsv } from '../../utils/exportCsv'
-import { ChevronDown, FileText, Search } from 'lucide-react'
+import { ChevronDown, Download, Search, X } from 'lucide-react'
 import { InventoryPageShell } from '../../components/layout/InventoryPageShell'
 import { SearchableSelect } from '../../components/inventory/SearchableSelect'
-import { OutlineButton } from '../../components/menu/MenuActionButtons'
 import { PaginationControls } from '../../components/common/PaginationControls'
 import { useAuth } from '../../auth/AuthContext'
 import { useInventoryMasters } from '../../state/InventoryMastersContext'
@@ -21,6 +20,21 @@ const todayIso = () => new Date().toISOString().slice(0, 10)
 // Default window: the last 90 days.
 const defaultFromIso = () =>
   new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
+const num = (value: string) => {
+  const n = parseFloat(value)
+  return Number.isFinite(n) ? n : 0
+}
+const fmtQty = (value: number) =>
+  value.toLocaleString('en-IN', { maximumFractionDigits: 3 })
+const fmtMoney = (value: number) =>
+  value.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+
+const DATE_INPUT =
+  'h-9 rounded-md border border-line bg-card px-2 text-sm text-ink outline-none focus:border-primary'
 
 function ExportMenu({
   onExportPage,
@@ -48,11 +62,11 @@ function ExportMenu({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
+        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover"
       >
-        <FileText size={15} className="text-muted" />
+        <Download size={15} />
         Export
-        <ChevronDown size={14} className="text-muted" />
+        <ChevronDown size={14} />
       </button>
       {open ? (
         <ul className="absolute right-0 z-40 mt-1.5 min-w-[180px] overflow-hidden rounded-md border border-line bg-card py-1 shadow-lg">
@@ -151,6 +165,16 @@ export default function ManualStockEntryReport() {
   const activePage = Math.min(page, totalPages)
   const pageRows = rows.slice((activePage - 1) * pageSize, activePage * pageSize)
 
+  const totalValue = useMemo(
+    () => rows.reduce((sum, row) => sum + num(row.value), 0),
+    [rows],
+  )
+
+  const rangeLabel =
+    applied.startDate === applied.endDate
+      ? applied.startDate
+      : `${applied.startDate} → ${applied.endDate}`
+
   function handleSearch() {
     setApplied({ startDate, endDate, query: rawMaterial, category })
     setPage(1)
@@ -199,52 +223,39 @@ export default function ManualStockEntryReport() {
 
   return (
     <InventoryPageShell activeItem="other-reports">
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-ink">Manual Adjustment List</h1>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-ink">Manual Adjustment List</h1>
+          <p className="mt-0.5 text-sm text-muted">
+            Manual stock adjustments · {rangeLabel}
+          </p>
+        </div>
         <ExportMenu
           onExportPage={() => exportRows(pageRows, 'page')}
           onExportAll={() => exportRows(rows, 'all')}
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4">
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            Start Date
-          </label>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-2.5 text-sm outline-none focus:border-primary"
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-card p-2">
+        <div className="relative min-w-[200px] flex-1">
+          <Search
+            size={15}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
           />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            End Date
-          </label>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(event) => setEndDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-2.5 text-sm outline-none focus:border-primary"
-          />
-        </div>
-        <div className="min-w-[160px] flex-1">
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            Raw Material
-          </label>
           <input
             type="text"
             value={rawMaterial}
+            placeholder="Search raw material…"
             onChange={(event) => setRawMaterial(event.target.value)}
-            className="h-10 w-full rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') handleSearch()
+            }}
+            className="h-9 w-full rounded-md border border-line bg-card pl-8 pr-2 text-sm text-ink outline-none focus:border-primary"
           />
         </div>
-        <div className="min-w-[160px]">
+        <div className="w-[190px]">
           <SearchableSelect
-            label="Category"
+            label=""
             value={category}
             options={categoryOptions}
             placeholder="All"
@@ -253,79 +264,130 @@ export default function ManualStockEntryReport() {
             onChange={setCategory}
           />
         </div>
-        <OutlineButton onClick={handleSearch}>
-          Search
-        </OutlineButton>
-        <OutlineButton variant="gray" onClick={handleClear}>
-          Clear
-        </OutlineButton>
+        <div className="flex items-center gap-1.5">
+          <input
+            type="date"
+            value={startDate}
+            max={endDate}
+            aria-label="Start date"
+            onChange={(event) => setStartDate(event.target.value)}
+            className={DATE_INPUT}
+          />
+          <span className="text-sm text-muted">to</span>
+          <input
+            type="date"
+            value={endDate}
+            min={startDate}
+            aria-label="End date"
+            onChange={(event) => setEndDate(event.target.value)}
+            className={DATE_INPUT}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={handleSearch}
+          className="h-9 rounded-md bg-ink px-4 text-sm font-medium text-card hover:opacity-90"
+        >
+          Apply
+        </button>
+        <button
+          type="button"
+          onClick={handleClear}
+          className="inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-sm font-medium text-muted hover:bg-page hover:text-ink"
+        >
+          <X size={14} />
+          Reset
+        </button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-line bg-card">
+      <div className="overflow-hidden rounded-lg border border-line bg-card">
         <div className="overflow-x-auto">
-          <table className="min-w-[900px] w-full text-left text-sm">
-            <thead className="border-b border-line bg-page text-xs font-semibold text-ink">
-              <tr>
-                <th className="px-3 py-2.5">Date</th>
-                <th className="px-3 py-2.5">Raw Material</th>
-                <th className="px-3 py-2.5">Unit</th>
-                <th className="px-3 py-2.5">Category</th>
-                <th className="px-3 py-2.5">Adjustment Type</th>
-                <th className="px-3 py-2.5 text-right">Qty</th>
-                <th className="px-3 py-2.5 text-right">Value (₹)</th>
-                <th className="px-3 py-2.5">Reason</th>
+          <table className="w-full min-w-[900px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-line bg-page text-xs uppercase tracking-wide text-muted">
+                <th className="px-4 py-2.5 font-semibold">Date</th>
+                <th className="px-3 py-2.5 font-semibold">Raw Material</th>
+                <th className="px-3 py-2.5 font-semibold">Type</th>
+                <th className="px-3 py-2.5 text-right font-semibold">Qty</th>
+                <th className="px-3 py-2.5 text-right font-semibold">
+                  Value (₹)
+                </th>
+                <th className="px-4 py-2.5 font-semibold">Reason</th>
               </tr>
             </thead>
             <tbody>
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-16 text-center">
-                    {loading ? (
-                      <span className="text-sm text-muted">
-                        Loading report…
-                      </span>
-                    ) : (
-                      <span className="flex flex-col items-center">
-                        <span className="relative mb-4 text-muted">
-                          <FileText
-                            size={56}
-                            strokeWidth={1.25}
-                            className="text-muted/50"
-                          />
-                          <Search
-                            size={24}
-                            className="absolute -bottom-1 -right-2 rounded-full bg-card p-0.5 text-muted"
-                          />
-                        </span>
-                        <span className="text-base font-semibold text-ink">
-                          Manual Adjustment Report Record Not Found
-                        </span>
-                      </span>
-                    )}
+                  <td colSpan={6} className="px-3 py-14 text-center text-sm text-muted">
+                    {loading
+                      ? 'Loading report…'
+                      : 'No manual adjustments found for these filters.'}
                   </td>
                 </tr>
               ) : (
-                pageRows.map((row, index) => (
-                  <tr
-                    key={`${row.entry_id}-${row.raw_material_id}`}
-                    className={`border-b border-line last:border-b-0 ${
-                      index % 2 === 1 ? 'bg-page/50' : 'bg-card'
-                    }`}
-                  >
-                    <td className="whitespace-nowrap px-3 py-2">{row.stock_date}</td>
-                    <td className="px-3 py-2 font-medium text-ink">
-                      {row.raw_material_name}
-                    </td>
-                    <td className="px-3 py-2">{row.unit_name}</td>
-                    <td className="px-3 py-2">{row.category_name || '-'}</td>
-                    <td className="px-3 py-2">{row.kind_label}</td>
-                    <td className="px-3 py-2 text-right">{row.qty}</td>
-                    <td className="px-3 py-2 text-right">{row.value}</td>
-                    <td className="px-3 py-2">{row.reason || '-'}</td>
-                  </tr>
-                ))
+                pageRows.map((row) => {
+                  const qty = num(row.qty)
+                  const value = num(row.value)
+                  return (
+                    <tr
+                      key={`${row.entry_id}-${row.raw_material_id}`}
+                      className="border-b border-line last:border-b-0 hover:bg-page/60"
+                    >
+                      <td className="whitespace-nowrap px-4 py-2.5 text-ink">
+                        {row.stock_date}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium text-ink">
+                          {row.raw_material_name}
+                        </div>
+                        <div className="text-xs text-muted">
+                          {row.category_name || 'No category'}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="inline-block whitespace-nowrap rounded-full bg-page px-2 py-0.5 text-xs font-semibold text-ink">
+                          {row.kind_label}
+                        </span>
+                      </td>
+                      <td
+                        className={`px-3 py-2.5 text-right font-medium tabular-nums ${
+                          qty < 0 ? 'text-danger' : 'text-ink'
+                        }`}
+                      >
+                        {fmtQty(qty)}{' '}
+                        <span className="text-xs font-normal text-muted">
+                          {row.unit_name}
+                        </span>
+                      </td>
+                      <td
+                        className={`px-3 py-2.5 text-right font-semibold tabular-nums ${
+                          value < 0 ? 'text-danger' : 'text-ink'
+                        }`}
+                      >
+                        {fmtMoney(value)}
+                      </td>
+                      <td className="max-w-[260px] px-4 py-2.5 text-muted">
+                        {row.reason || '-'}
+                      </td>
+                    </tr>
+                  )
+                })
               )}
             </tbody>
+            {rows.length > 0 ? (
+              <tfoot>
+                <tr className="border-t border-line bg-page text-sm font-semibold text-ink">
+                  <td className="px-4 py-2.5" colSpan={4}>
+                    Total · {rows.length.toLocaleString('en-IN')}{' '}
+                    {rows.length === 1 ? 'adjustment' : 'adjustments'}
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    ₹{fmtMoney(totalValue)}
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            ) : null}
           </table>
         </div>
         <PaginationControls

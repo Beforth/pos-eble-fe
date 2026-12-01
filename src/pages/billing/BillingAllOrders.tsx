@@ -287,6 +287,7 @@ export default function BillingAllOrders() {
             const receipt = cancelledReceipt(cancelledBill.order)
             return (
               <BillReceipt
+                autoPrint
                 meta={receipt.meta}
                 items={receipt.items}
                 charges={receipt.charges}

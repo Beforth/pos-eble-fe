@@ -11,6 +11,7 @@ interface SalesStatCardProps {
 const sliceColors: Record<string, string> = {
   Cash: 'bg-primary',
   Card: 'bg-success',
+  UPI: 'bg-deep',
   Other: 'bg-accent',
   'Not Paid': 'bg-muted',
 }

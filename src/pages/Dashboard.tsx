@@ -1,4 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useChrome } from '../state/ChromeContext'
 import { Armchair, Bike, Package, AlertTriangle } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
@@ -18,8 +25,8 @@ import { Sidebar } from '../components/layout/Sidebar'
 import { SupportAgentDrawer } from '../components/layout/SupportAgentDrawer'
 import { TopBar } from '../components/layout/TopBar'
 import type { DateRangeOption } from '../components/common/DatePickerPill'
-import { syncStatus } from '../mocks/dashboardData'
 import {
+  getDashboardActionCenterApi,
   getDashboardExpensesApi,
   getDashboardItemPerformanceApi,
   getDashboardLeakageApi,
@@ -78,6 +85,11 @@ function useDatePickerState(initial = 'today') {
 
 type DatePickerState = ReturnType<typeof useDatePickerState>
 
+/** Lets each panel tell the page when its data was last fetched. */
+const ReportUpdatedContext = createContext<
+  (panel: string, updatedAt: number | null) => void
+>(() => {})
+
 /**
  * Fetch one dashboard metric and render its panel. Owns the panel's date
  * picker state unless ``range`` is passed in; shows a skeleton while loading
@@ -102,12 +114,17 @@ function DashboardPanel<T>({
   const { encryptedOutletId } = useAuth()
   const internalRange = useDatePickerState('today')
   const range = externalRange ?? internalRange
-  const { data, loading, error, refetch } = useDashboardMetric(
+  const { data, loading, error, updatedAt, refetch } = useDashboardMetric(
     encryptedOutletId,
     fetcher,
     range,
     refreshKey,
   )
+  const reportUpdated = useContext(ReportUpdatedContext)
+
+  useEffect(() => {
+    reportUpdated(label, updatedAt)
+  }, [reportUpdated, label, updatedAt])
 
   if (loading && !data) {
     return (
@@ -165,6 +182,24 @@ export default function Dashboard() {
   const [actionCenterOpen, setActionCenterOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
 
+  const [panelUpdates, setPanelUpdates] = useState<Record<string, number | null>>({})
+  const reportUpdated = useCallback((panel: string, updatedAt: number | null) => {
+    setPanelUpdates((prev) => ({ ...prev, [panel]: updatedAt }))
+  }, [])
+  // The oldest panel, so the header never claims data is newer than it is.
+  const updateTimes = Object.values(panelUpdates).filter((at) => at !== null)
+  const updatedAt = updateTimes.length > 0 ? Math.min(...updateTimes) : null
+
+  const { encryptedOutletId } = useAuth()
+  const actionCenter = useDashboardMetric(
+    encryptedOutletId,
+    getDashboardActionCenterApi,
+    null,
+    refreshKey,
+  )
+  const pendingActions =
+    actionCenter.data?.items.filter((item) => item.count > 0).length ?? 0
+
   const salesDatePicker = useDatePickerState('today')
   const onlineOrdersDatePicker = useDatePickerState('today')
   const expensesDatePicker = useDatePickerState('today')
@@ -220,114 +255,113 @@ export default function Dashboard() {
           title="Sales Statistics"
           actions={
             <ActionCenterButton
-              count={2}
+              count={pendingActions}
               onClick={() => {
                 closeOtherDrawers()
                 setActionCenterOpen(true)
               }}
             />
           }
-          syncStatus={[
-            { label: 'POS', minutesAgo: syncStatus.posSyncedMinutesAgo },
-            { label: 'Orders', minutesAgo: syncStatus.ordersSyncedMinutesAgo },
-          ]}
+          updatedAt={updatedAt}
           onRefresh={() => setRefreshKey((k) => k + 1)}
         >
-          {/*
-            PetPooja-style grid:
-            left (8) — sales + chart, order types, online orders
-            right (4) — leakage, item performance, expenses, quick help
-          */}
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <div className="space-y-4 xl:col-span-8">
-              <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
+          <ReportUpdatedContext.Provider value={reportUpdated}>
+            {/*
+              PetPooja-style grid:
+              left (8) — sales + chart, order types, online orders
+              right (4) — leakage, item performance, expenses, quick help
+            */}
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+              <div className="space-y-4 xl:col-span-8">
+                <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
+                  <DashboardPanel
+                    fetcher={getDashboardTotalSalesApi}
+                    label="Total Sales"
+                    range={salesDatePicker}
+                    refreshKey={refreshKey}
+                    render={(stats) => <SalesStatCard stats={stats} />}
+                  />
+                  <DashboardPanel
+                    fetcher={getDashboardSalesChartApi}
+                    label="Sales"
+                    range={salesDatePicker}
+                    refreshKey={refreshKey}
+                    className="lg:col-span-2"
+                    render={({ series, status, totalOrders }, range) => (
+                      <SalesChartCard
+                        series={series}
+                        status={status}
+                        totalOrders={totalOrders}
+                        className="lg:col-span-2"
+                        {...range}
+                      />
+                    )}
+                  />
+                </div>
+
                 <DashboardPanel
-                  fetcher={getDashboardTotalSalesApi}
-                  label="Total Sales"
+                  fetcher={getDashboardOrderTypesApi}
+                  label="Order Types"
                   range={salesDatePicker}
                   refreshKey={refreshKey}
-                  render={(stats) => <SalesStatCard stats={stats} />}
-                />
-                <DashboardPanel
-                  fetcher={getDashboardSalesChartApi}
-                  label="Sales"
-                  range={salesDatePicker}
-                  refreshKey={refreshKey}
-                  className="lg:col-span-2"
-                  render={({ series, status, totalOrders }, range) => (
-                    <SalesChartCard
-                      series={series}
-                      status={status}
-                      totalOrders={totalOrders}
-                      className="lg:col-span-2"
-                      {...range}
-                    />
+                  render={(rows) => (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      {rows.map((summary) => {
+                        const meta = orderTypeIcons[summary.key as OrderTypeKey]
+                        if (!meta) return null
+                        return (
+                          <OrderTypeCard
+                            key={summary.key}
+                            summary={summary}
+                            icon={meta.icon}
+                            iconTone={meta.tone}
+                          />
+                        )
+                      })}
+                    </div>
                   )}
+                />
+
+                <DashboardPanel
+                  fetcher={getDashboardOnlineOrdersApi}
+                  label="Online orders"
+                  range={onlineOrdersDatePicker}
+                  refreshKey={refreshKey}
+                  render={(data, range) => <OnlineOrdersPanel data={data} {...range} />}
                 />
               </div>
 
-              <DashboardPanel
-                fetcher={getDashboardOrderTypesApi}
-                label="Order Types"
-                range={salesDatePicker}
-                refreshKey={refreshKey}
-                render={(rows) => (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    {rows.map((summary) => {
-                      const meta = orderTypeIcons[summary.key as OrderTypeKey]
-                      if (!meta) return null
-                      return (
-                        <OrderTypeCard
-                          key={summary.key}
-                          summary={summary}
-                          icon={meta.icon}
-                          iconTone={meta.tone}
-                        />
-                      )
-                    })}
-                  </div>
-                )}
-              />
-
-              <DashboardPanel
-                fetcher={getDashboardOnlineOrdersApi}
-                label="Online orders"
-                range={onlineOrdersDatePicker}
-                refreshKey={refreshKey}
-                render={(data, range) => <OnlineOrdersPanel data={data} {...range} />}
-              />
+              <div className="space-y-4 xl:col-span-4">
+                <DashboardPanel
+                  fetcher={getDashboardLeakageApi}
+                  label="Leakage"
+                  refreshKey={refreshKey}
+                  render={(data, range) => <LeakagePanel data={data} {...range} />}
+                />
+                <DashboardPanel
+                  fetcher={getDashboardItemPerformanceApi}
+                  label="Item Performance"
+                  refreshKey={refreshKey}
+                  render={({ top, low }, range) => (
+                    <ItemPerformancePanel top={top} low={low} {...range} />
+                  )}
+                />
+                <DashboardPanel
+                  fetcher={getDashboardExpensesApi}
+                  label="Expenses & Withdrawals"
+                  range={expensesDatePicker}
+                  refreshKey={refreshKey}
+                  render={(data, range) => <ExpensesPanel data={data} {...range} />}
+                />
+                <DashboardPanel
+                  fetcher={getDashboardQuickHelpApi}
+                  label="Quick Help"
+                  refreshKey={refreshKey}
+                  render={(data) => <QuickHelpPanel data={data} />}
+                />
+              </div>
             </div>
-
-            <div className="space-y-4 xl:col-span-4">
-              <DashboardPanel
-                fetcher={getDashboardLeakageApi}
-                label="Leakage"
-                refreshKey={refreshKey}
-                render={(data, range) => <LeakagePanel data={data} {...range} />}
-              />
-              <DashboardPanel
-                fetcher={getDashboardItemPerformanceApi}
-                label="Item Performance"
-                refreshKey={refreshKey}
-                render={({ top, low }, range) => (
-                  <ItemPerformancePanel top={top} low={low} {...range} />
-                )}
-              />
-              <DashboardPanel
-                fetcher={getDashboardExpensesApi}
-                label="Expenses & Withdrawals"
-                range={expensesDatePicker}
-                refreshKey={refreshKey}
-                render={(data, range) => <ExpensesPanel data={data} {...range} />}
-              />
-              <DashboardPanel
-                fetcher={getDashboardQuickHelpApi}
-                label="Quick Help"
-                refreshKey={refreshKey}
-                render={(data) => <QuickHelpPanel data={data} />}
-              />
-            </div>
-          </div>
+          </ReportUpdatedContext.Provider>
         </PageContainer>
       </div>
     </div>

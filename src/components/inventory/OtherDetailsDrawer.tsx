@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import type { OtherDetails } from '../../services/inventoryService'
 import { createPortal } from 'react-dom'
 import {
   Bold,
@@ -14,11 +15,11 @@ interface OtherDetailsDrawerProps {
   open: boolean
   onClose: () => void
   /** Transfer only shows register + shipping address. */
+  value: OtherDetails
+  /** Kept by the form and saved with the document. */
+  onChange: (value: OtherDetails) => void
   variant?: 'sales' | 'transfer'
 }
-
-const DEFAULT_REGISTER_ADDRESS =
-  'Shop 01, Sunrich Apartment, Satpur, College Road, Nashik, Nashik, Maharashtra'
 
 const inputClass =
   'h-10 w-full rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary'
@@ -29,17 +30,10 @@ export function OtherDetailsDrawer({
   open,
   onClose,
   variant = 'sales',
+  value,
+  onChange,
 }: OtherDetailsDrawerProps) {
-  const [bankName, setBankName] = useState('HDFC Bank')
-  const [bankBranch, setBankBranch] = useState('NASHIK ROAD')
-  const [ifsc, setIfsc] = useState('HDFC0000456')
-  const [accountNumber, setAccountNumber] = useState('50200067505413')
-  const [registerAddress, setRegisterAddress] = useState(
-    DEFAULT_REGISTER_ADDRESS,
-  )
-  const [shippingAddress, setShippingAddress] = useState('')
-  const [reverseCharge, setReverseCharge] = useState<'yes' | 'no'>('no')
-  const [terms, setTerms] = useState('')
+  const set = (patch: OtherDetails) => onChange({ ...value, ...patch })
   const isTransfer = variant === 'transfer'
 
   useEffect(() => {
@@ -102,8 +96,8 @@ export function OtherDetailsDrawer({
               <Field label="Bank Name">
                 <input
                   type="text"
-                  value={bankName}
-                  onChange={(event) => setBankName(event.target.value)}
+                  value={value.bank_name ?? ''}
+                  onChange={(event) => set({ bank_name: event.target.value })}
                   className={inputClass}
                 />
               </Field>
@@ -111,8 +105,8 @@ export function OtherDetailsDrawer({
               <Field label="Bank Branch">
                 <input
                   type="text"
-                  value={bankBranch}
-                  onChange={(event) => setBankBranch(event.target.value)}
+                  value={value.bank_branch ?? ''}
+                  onChange={(event) => set({ bank_branch: event.target.value })}
                   className={inputClass}
                 />
               </Field>
@@ -120,8 +114,8 @@ export function OtherDetailsDrawer({
               <Field label="IFSC CODE">
                 <input
                   type="text"
-                  value={ifsc}
-                  onChange={(event) => setIfsc(event.target.value)}
+                  value={value.ifsc ?? ''}
+                  onChange={(event) => set({ ifsc: event.target.value })}
                   className={inputClass}
                 />
               </Field>
@@ -129,8 +123,8 @@ export function OtherDetailsDrawer({
               <Field label="Account Number">
                 <input
                   type="text"
-                  value={accountNumber}
-                  onChange={(event) => setAccountNumber(event.target.value)}
+                  value={value.account_number ?? ''}
+                  onChange={(event) => set({ account_number: event.target.value })}
                   className={inputClass}
                 />
               </Field>
@@ -139,8 +133,8 @@ export function OtherDetailsDrawer({
 
           <Field label="Register Address">
             <textarea
-              value={registerAddress}
-              onChange={(event) => setRegisterAddress(event.target.value)}
+              value={value.register_address ?? ''}
+              onChange={(event) => set({ register_address: event.target.value })}
               rows={4}
               className={textareaClass}
             />
@@ -148,8 +142,8 @@ export function OtherDetailsDrawer({
 
           <Field label="Shipping Address">
             <textarea
-              value={shippingAddress}
-              onChange={(event) => setShippingAddress(event.target.value)}
+              value={value.shipping_address ?? ''}
+              onChange={(event) => set({ shipping_address: event.target.value })}
               rows={4}
               className={textareaClass}
             />
@@ -170,8 +164,8 @@ export function OtherDetailsDrawer({
                       <input
                         type="radio"
                         name="reverse-charge"
-                        checked={reverseCharge === option}
-                        onChange={() => setReverseCharge(option)}
+                        checked={(value.reverse_charge ? 'yes' : 'no') === option}
+                        onChange={() => set({ reverse_charge: option === 'yes' })}
                         className="size-4 accent-primary"
                       />
                       {option === 'no' ? 'No' : 'Yes'}
@@ -209,8 +203,8 @@ export function OtherDetailsDrawer({
                     })}
                   </div>
                   <textarea
-                    value={terms}
-                    onChange={(event) => setTerms(event.target.value)}
+                    value={value.terms ?? ''}
+                    onChange={(event) => set({ terms: event.target.value })}
                     rows={6}
                     className="w-full resize-y bg-card px-3 py-2 text-sm outline-none"
                   />

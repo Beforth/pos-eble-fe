@@ -1,43 +1,49 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Bell, X } from 'lucide-react'
-
-interface ActionItem {
-  id: string
-  title: string
-  count: number
-  description: string
-  actionLabel: string
-}
+import { useAuth } from '../../auth/AuthContext'
+import { getDashboardActionCenterApi } from '../../services/dashboardService'
+import { useDashboardMetric } from '../../state/useDashboardMetric'
+import type { ActionKey } from '../../types'
 
 interface ActionCenterDrawerProps {
   open: boolean
   onClose: () => void
 }
 
-const INITIAL: ActionItem[] = [
-  {
-    id: 'a1',
+const ITEMS_PATH = '/menu/base-menu'
+
+const ACTIONS: Record<
+  ActionKey,
+  { title: string; description: string; filter: string }
+> = {
+  'missing-description': {
     title: 'Items missing description',
-    count: 7,
     description:
       'Add description to enhance customer awareness of items on order platforms.',
-    actionLabel: 'View Item',
+    filter: 'description',
   },
-  {
-    id: 'a2',
+  'missing-photo': {
     title: 'Items missing photos',
-    count: 44,
     description:
       'Add photos to increase the visibility of your menu on order platform.',
-    actionLabel: 'View Item',
+    filter: 'photo',
   },
-]
+}
 
 export function ActionCenterDrawer({
   open,
   onClose,
 }: ActionCenterDrawerProps) {
-  const [items, setItems] = useState(INITIAL)
+  const navigate = useNavigate()
+  const { encryptedOutletId, canAccess } = useAuth()
+  // Fetched each time the drawer opens, so the counts follow menu edits.
+  const { data, loading, error, refetch } = useDashboardMetric(
+    open ? encryptedOutletId : null,
+    getDashboardActionCenterApi,
+    null,
+  )
+  const items = data?.items.filter((item) => item.count > 0) ?? []
 
   useEffect(() => {
     if (!open) return
@@ -57,8 +63,9 @@ export function ActionCenterDrawer({
     }
   }, [open])
 
-  function clearItem(id: string) {
-    setItems((prev) => prev.filter((item) => item.id !== id))
+  function viewItems(filter: string) {
+    onClose()
+    navigate(`${ITEMS_PATH}?missing=${filter}`)
   }
 
   return (
@@ -97,44 +104,55 @@ export function ActionCenterDrawer({
         </header>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {items.length === 0 ? (
+          {loading ? (
+            <p className="py-12 text-center text-sm text-muted">Loading…</p>
+          ) : error ? (
+            <div className="py-12 text-center">
+              <p className="text-sm text-danger">{error}</p>
+              <button
+                type="button"
+                onClick={refetch}
+                className="mt-2 h-8 rounded-lg border border-line px-3 text-xs font-medium text-ink transition-colors hover:bg-page"
+              >
+                Retry
+              </button>
+            </div>
+          ) : items.length === 0 ? (
             <p className="py-12 text-center text-sm text-muted">
               No pending actions
             </p>
           ) : (
             <ul className="divide-y divide-line">
-              {items.map((item) => (
-                <li key={item.id} className="py-4 first:pt-0">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-ink">
-                        {item.title}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted">
-                        <span className="font-semibold text-ink">
-                          {item.count}
-                        </span>{' '}
-                        {item.description}
-                      </p>
+              {items.map(({ key, count }) => {
+                const action = ACTIONS[key]
+                if (!action) return null
+                return (
+                  <li key={key} className="py-4 first:pt-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-ink">
+                          {action.title}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                          <span className="font-semibold text-ink">
+                            {count}
+                          </span>{' '}
+                          {count === 1 ? 'item' : 'items'}. {action.description}
+                        </p>
+                      </div>
+                      {canAccess(ITEMS_PATH) && (
+                        <button
+                          type="button"
+                          onClick={() => viewItems(action.filter)}
+                          className="h-8 shrink-0 rounded-lg border border-primary px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
+                        >
+                          View Item
+                        </button>
+                      )}
                     </div>
-                    <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-                      <button
-                        type="button"
-                        onClick={() => clearItem(item.id)}
-                        className="h-8 rounded-lg border border-line px-3 text-xs font-medium text-muted transition-colors hover:bg-page hover:text-ink"
-                      >
-                        Clear
-                      </button>
-                      <button
-                        type="button"
-                        className="h-8 rounded-lg border border-primary px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
-                      >
-                        {item.actionLabel}
-                      </button>
-                    </div>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>

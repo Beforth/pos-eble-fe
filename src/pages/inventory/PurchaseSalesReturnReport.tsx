@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { showToast } from '../../utils/toast'
 import { downloadCsv } from '../../utils/downloadFile'
-import { ChevronDown, FileText, Search } from 'lucide-react'
+import { ChevronDown, Download, Search, X } from 'lucide-react'
 import { InventoryPageShell } from '../../components/layout/InventoryPageShell'
 import { SearchableSelect } from '../../components/inventory/SearchableSelect'
-import { OutlineButton } from '../../components/menu/MenuActionButtons'
 import { useAuth } from '../../auth/AuthContext'
 import { useInventoryMasters } from '../../state/InventoryMastersContext'
 import { ApiError } from '../../services/apiClient'
@@ -17,6 +16,21 @@ import {
 } from '../../services/inventoryService'
 
 const RETURN_TYPE_OPTIONS = ['All', 'Purchase Return', 'Sales Return']
+
+const num = (value: string) => {
+  const n = parseFloat(value)
+  return Number.isFinite(n) ? n : 0
+}
+const fmtQty = (value: number) =>
+  value.toLocaleString('en-IN', { maximumFractionDigits: 3 })
+const fmtMoney = (value: number) =>
+  value.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+
+const DATE_INPUT =
+  'h-9 rounded-md border border-line bg-card px-2 text-sm text-ink outline-none focus:border-primary'
 
 function ExportMenu({ onExportReport }: { onExportReport?: () => void }) {
   const [open, setOpen] = useState(false)
@@ -38,11 +52,11 @@ function ExportMenu({ onExportReport }: { onExportReport?: () => void }) {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
+        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover"
       >
-        <FileText size={15} className="text-muted" />
+        <Download size={15} />
         Export
-        <ChevronDown size={14} className="text-muted" />
+        <ChevronDown size={14} />
       </button>
       {open ? (
         <ul className="absolute right-0 z-40 mt-1.5 min-w-[300px] overflow-hidden rounded-md border border-line bg-card py-1 shadow-lg">
@@ -133,12 +147,50 @@ export default function PurchaseSalesReturnReport() {
     return rows
   }, [rows, returnType])
 
+  const typeCounts = useMemo(
+    () => ({
+      All: rows.length,
+      'Purchase Return': rows.filter((r) => r.return_type === 'purchase_return')
+        .length,
+      'Sales Return': rows.filter((r) => r.return_type === 'sales_return').length,
+    }),
+    [rows],
+  )
+
+  const totalAmount = useMemo(
+    () => filtered.reduce((sum, row) => sum + num(row.amount), 0),
+    [filtered],
+  )
+
+  const rangeLabel =
+    applied.fromDate || applied.toDate
+      ? `${applied.fromDate || 'Start'} → ${applied.toDate || 'Today'}`
+      : 'All dates'
+
+  function handleSearch() {
+    setApplied({ search: rawMaterial.trim(), category, fromDate, toDate })
+  }
+
+  function handleClear() {
+    setReturnType('All')
+    setRawMaterial('')
+    setCategory('All')
+    setFromDate('')
+    setToDate('')
+    setApplied({ search: '', category: 'All', fromDate: '', toDate: '' })
+  }
+
   return (
     <InventoryPageShell activeItem="other-reports">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-ink">
-          Purchase-Sales Return Report
-        </h1>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-ink">
+            Purchase-Sales Return Report
+          </h1>
+          <p className="mt-0.5 text-sm text-muted">
+            Returned stock · {rangeLabel}
+          </p>
+        </div>
         <ExportMenu
           onExportReport={() => {
             downloadCsv(
@@ -171,32 +223,60 @@ export default function PurchaseSalesReturnReport() {
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4">
-        <div className="min-w-[160px]">
-          <SearchableSelect
-            label="Return Type"
-            value={returnType}
-            options={RETURN_TYPE_OPTIONS}
-            placeholder="All"
-            searchPlaceholder="Search"
-            includePlaceholderOption={false}
-            onChange={setReturnType}
+      {/* Return type tabs */}
+      <div
+        role="tablist"
+        aria-label="Return type"
+        className="mb-3 inline-flex rounded-lg border border-line bg-card p-1"
+      >
+        {RETURN_TYPE_OPTIONS.map((option) => {
+          const active = returnType === option
+          return (
+            <button
+              key={option}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setReturnType(option)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors ${
+                active
+                  ? 'bg-ink text-card'
+                  : 'text-muted hover:bg-page hover:text-ink'
+              }`}
+            >
+              {option}
+              <span
+                className={`rounded-full px-1.5 text-xs tabular-nums ${
+                  active ? 'bg-card/20' : 'bg-page'
+                }`}
+              >
+                {typeCounts[option as keyof typeof typeCounts]}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-card p-2">
+        <div className="relative min-w-[200px] flex-1">
+          <Search
+            size={15}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
           />
-        </div>
-        <div className="min-w-[160px] flex-1">
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            Raw Material
-          </label>
           <input
             type="text"
             value={rawMaterial}
+            placeholder="Search raw material…"
             onChange={(event) => setRawMaterial(event.target.value)}
-            className="h-10 w-full rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') handleSearch()
+            }}
+            className="h-9 w-full rounded-md border border-line bg-card pl-8 pr-2 text-sm text-ink outline-none focus:border-primary"
           />
         </div>
-        <div className="min-w-[160px]">
+        <div className="w-[190px]">
           <SearchableSelect
-            label="Category"
+            label=""
             value={category}
             options={categoryOptions}
             placeholder="All"
@@ -205,120 +285,141 @@ export default function PurchaseSalesReturnReport() {
             onChange={setCategory}
           />
         </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            From
-          </label>
+        <div className="flex items-center gap-1.5">
           <input
             type="date"
             value={fromDate}
+            max={toDate || undefined}
+            aria-label="From date"
             onChange={(event) => setFromDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary"
+            className={DATE_INPUT}
           />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">To</label>
+          <span className="text-sm text-muted">to</span>
           <input
             type="date"
             value={toDate}
+            min={fromDate || undefined}
+            aria-label="To date"
             onChange={(event) => setToDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-3 text-sm outline-none focus:border-primary"
+            className={DATE_INPUT}
           />
         </div>
-        <OutlineButton
-          onClick={() =>
-            setApplied({
-              search: rawMaterial.trim(),
-              category,
-              fromDate,
-              toDate,
-            })
-          }
+        <button
+          type="button"
+          onClick={handleSearch}
+          className="h-9 rounded-md bg-ink px-4 text-sm font-medium text-card hover:opacity-90"
         >
-          Search
-        </OutlineButton>
-        <OutlineButton
-          variant="gray"
-          onClick={() => {
-            setReturnType('All')
-            setRawMaterial('')
-            setCategory('All')
-            setFromDate('')
-            setToDate('')
-            setApplied({
-              search: '',
-              category: 'All',
-              fromDate: '',
-              toDate: '',
-            })
-          }}
+          Apply
+        </button>
+        <button
+          type="button"
+          onClick={handleClear}
+          className="inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-sm font-medium text-muted hover:bg-page hover:text-ink"
         >
-          Clear
-        </OutlineButton>
+          <X size={14} />
+          Reset
+        </button>
       </div>
 
       {!canRead ? (
-        <div className="rounded-xl border border-line bg-card px-6 py-16 text-center text-sm text-muted">
+        <div className="rounded-lg border border-line bg-card px-6 py-14 text-center text-sm text-muted">
           You do not have permission to view inventory reports.
         </div>
-      ) : loading ? (
-        <div className="rounded-xl border border-line bg-card px-6 py-16 text-center text-sm text-muted">
-          Loading…
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-16 text-center">
-          <span className="relative mb-4 text-muted">
-            <FileText size={56} strokeWidth={1.25} className="text-muted/50" />
-            <Search
-              size={24}
-              className="absolute -bottom-1 -right-2 rounded-full bg-card p-0.5 text-muted"
-            />
-          </span>
-          <p className="text-base font-semibold text-ink">No records found</p>
-        </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-card">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-line bg-page text-xs font-semibold text-muted">
-              <tr>
-                <th className="px-3 py-2.5">Type</th>
-                <th className="px-3 py-2.5">Date</th>
-                <th className="px-3 py-2.5">Document</th>
-                <th className="px-3 py-2.5">Party</th>
-                <th className="px-3 py-2.5">Raw Material</th>
-                <th className="px-3 py-2.5">Qty</th>
-                <th className="px-3 py-2.5">Unit</th>
-                <th className="px-3 py-2.5">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((row, index) => (
-                <tr
-                  key={`${row.return_type}-${row.raw_material_id}-${index}`}
-                  className="border-b border-line last:border-b-0"
-                >
-                  <td className="px-3 py-2.5 text-ink">
-                    {row.return_type === 'purchase_return'
-                      ? 'Purchase Return'
-                      : 'Sales Return'}
-                  </td>
-                  <td className="px-3 py-2.5 text-ink">{row.date}</td>
-                  <td className="px-3 py-2.5 text-ink">
-                    {row.document_number || '—'}
-                  </td>
-                  <td className="px-3 py-2.5 text-ink">
-                    {row.party_name || '—'}
-                  </td>
-                  <td className="px-3 py-2.5 text-ink">
-                    {row.raw_material_name}
-                  </td>
-                  <td className="px-3 py-2.5 text-ink">{row.qty}</td>
-                  <td className="px-3 py-2.5 text-ink">{row.unit_name}</td>
-                  <td className="px-3 py-2.5 text-ink">{row.amount}</td>
+        <div className="overflow-hidden rounded-lg border border-line bg-card">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-line bg-page text-xs uppercase tracking-wide text-muted">
+                  <th className="px-4 py-2.5 font-semibold">Type</th>
+                  <th className="px-3 py-2.5 font-semibold">Date</th>
+                  <th className="px-3 py-2.5 font-semibold">Document</th>
+                  <th className="px-3 py-2.5 font-semibold">Party</th>
+                  <th className="px-3 py-2.5 font-semibold">Raw Material</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Qty</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">
+                    Amount (₹)
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="px-3 py-14 text-center text-sm text-muted"
+                    >
+                      {loading ? 'Loading…' : 'No return records found.'}
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((row, index) => {
+                    const isPurchase = row.return_type === 'purchase_return'
+                    return (
+                      <tr
+                        key={`${row.return_type}-${row.raw_material_id}-${index}`}
+                        className="border-b border-line last:border-b-0 hover:bg-page/60"
+                      >
+                        <td className="px-4 py-2.5">
+                          <span
+                            className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${
+                              isPurchase
+                                ? 'bg-primary/10 text-primary'
+                                : 'bg-success/10 text-success'
+                            }`}
+                          >
+                            {isPurchase ? 'Purchase Return' : 'Sales Return'}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-ink">
+                          {row.date}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {row.document_number ? (
+                            <span className="rounded-md bg-page px-2 py-0.5 text-xs font-medium text-ink">
+                              {row.document_number}
+                            </span>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-ink">
+                          {row.party_name || (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 font-medium text-ink">
+                          {row.raw_material_name}
+                        </td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-ink">
+                          {fmtQty(num(row.qty))}{' '}
+                          <span className="text-xs text-muted">
+                            {row.unit_name}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-ink">
+                          {fmtMoney(num(row.amount))}
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+              {filtered.length > 0 ? (
+                <tfoot>
+                  <tr className="border-t border-line bg-page text-sm font-semibold text-ink">
+                    <td className="px-4 py-2.5" colSpan={6}>
+                      Total · {filtered.length.toLocaleString('en-IN')}{' '}
+                      {filtered.length === 1 ? 'return' : 'returns'}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      ₹{fmtMoney(totalAmount)}
+                    </td>
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
         </div>
       )}
     </InventoryPageShell>

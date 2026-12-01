@@ -26,12 +26,14 @@ export function QuickHelpPanel({ data, className = '' }: QuickHelpPanelProps) {
           <Clock3 size={13} className="text-primary" />
           {data.hours}
         </p>
-        <p>
-          Outlet ID:{' '}
-          <span className="font-semibold text-ink tabular-nums">
-            {data.outletId}
-          </span>
-        </p>
+        {data.outletCode && (
+          <p>
+            Outlet code:{' '}
+            <span className="font-semibold text-ink tabular-nums">
+              {data.outletCode}
+            </span>
+          </p>
+        )}
       </div>
 
       <a

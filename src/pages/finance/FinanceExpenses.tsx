@@ -14,23 +14,67 @@ import {
   OutlineButton,
   PrimaryButton,
 } from '../../components/menu/MenuActionButtons'
+import { useAuth } from '../../auth/AuthContext'
+import { useFinanceQuery } from '../../hooks/useFinanceQuery'
 import {
-  EXPENSE_SUMMARY,
-  FINANCE_EXPENSES,
-} from '../../mocks/financeExpensesData'
+  getFinanceExpensesApi,
+  lastDaysRange,
+  type ExpenseSummary,
+  type FinanceExpense,
+} from '../../services/financeService'
 
 const PAGE_SIZE = 10
 
+const EMPTY_SUMMARY: ExpenseSummary = {
+  expense: { amount: 0, count: 0 },
+  withdrawal: { amount: 0, count: 0 },
+  cashTopUp: { amount: 0, count: 0 },
+}
+
+const NO_ROWS: FinanceExpense[] = []
+
+/** Save the rows on screen as a CSV file. */
+function downloadCsv(rows: FinanceExpense[]) {
+  const quote = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`
+  const lines = [
+    ['Expense Date', 'Description', 'Amount', 'Category', 'Status', 'Type', 'Paid From', 'Billing User'],
+    ...rows.map((r) => [
+      r.expenseDate,
+      r.description,
+      r.amount.toFixed(2),
+      r.category,
+      r.status,
+      r.type,
+      r.paidFrom,
+      r.billingUser,
+    ]),
+  ]
+  const blob = new Blob([lines.map((line) => line.map(quote).join(',')).join('\n')], {
+    type: 'text/csv;charset=utf-8',
+  })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = 'expenses.csv'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(link.href)
+}
+
 export default function FinanceExpenses() {
-  const [fromDate, setFromDate] = useState('2026-07-28')
-  const [toDate, setToDate] = useState('2026-08-12')
-  const [status, setStatus] = useState('All')
+  const { encryptedOutletId } = useAuth()
+  const defaultRange = useMemo(() => lastDaysRange(15), [])
+  const [fromDate, setFromDate] = useState(defaultRange.from)
+  const [toDate, setToDate] = useState(defaultRange.to)
+  const [status, setStatus] = useState('Active')
   const [type, setType] = useState('All')
   const [paidFrom, setPaidFrom] = useState('')
   const [minAmount, setMinAmount] = useState('')
   const [maxAmount, setMaxAmount] = useState('')
   const [applied, setApplied] = useState({
-    status: 'All',
+    from: defaultRange.from,
+    to: defaultRange.to,
+    status: 'Active',
     type: 'All',
     paidFrom: '',
     minAmount: '',
@@ -38,23 +82,23 @@ export default function FinanceExpenses() {
   })
   const [page, setPage] = useState(1)
 
-  const filtered = useMemo(() => {
-    return FINANCE_EXPENSES.filter((row) => {
-      if (applied.status !== 'All' && row.status !== applied.status) return false
-      if (applied.type !== 'All' && row.type !== applied.type) return false
-      if (
-        applied.paidFrom &&
-        !row.paidFrom.toLowerCase().includes(applied.paidFrom.toLowerCase())
-      ) {
-        return false
-      }
-      const min = applied.minAmount ? Number(applied.minAmount) : null
-      const max = applied.maxAmount ? Number(applied.maxAmount) : null
-      if (min != null && !Number.isNaN(min) && row.amount < min) return false
-      if (max != null && !Number.isNaN(max) && row.amount > max) return false
-      return true
-    })
-  }, [applied])
+  const { data, loading, error, reload } = useFinanceQuery(
+    encryptedOutletId
+      ? () =>
+          getFinanceExpensesApi(encryptedOutletId, {
+            from: applied.from,
+            to: applied.to,
+            status: applied.status,
+            type: applied.type,
+            paidFrom: applied.paidFrom,
+            min: applied.minAmount,
+            max: applied.maxAmount,
+          })
+      : null,
+    JSON.stringify([encryptedOutletId, applied]),
+  )
+  const filtered = data?.rows ?? NO_ROWS
+  const summary = data?.summary ?? EMPTY_SUMMARY
 
   const { sortKey, sortDir, toggleSort, visible } = useListQuery(
     filtered,
@@ -80,7 +124,7 @@ export default function FinanceExpenses() {
     },
   )
 
-  const totalRecords = Math.max(EXPENSE_SUMMARY.expense.count, visible.length)
+  const totalRecords = data?.count ?? 0
   const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
   const pageRows = visible.slice(
@@ -91,6 +135,8 @@ export default function FinanceExpenses() {
 
   function handleSearch() {
     setApplied({
+      from: fromDate,
+      to: toDate,
       status,
       type,
       paidFrom: paidFrom.trim(),
@@ -101,15 +147,17 @@ export default function FinanceExpenses() {
   }
 
   function handleClear() {
-    setFromDate('2026-07-28')
-    setToDate('2026-08-12')
-    setStatus('All')
+    setFromDate(defaultRange.from)
+    setToDate(defaultRange.to)
+    setStatus('Active')
     setType('All')
     setPaidFrom('')
     setMinAmount('')
     setMaxAmount('')
     setApplied({
-      status: 'All',
+      from: defaultRange.from,
+      to: defaultRange.to,
+      status: 'Active',
       type: 'All',
       paidFrom: '',
       minAmount: '',
@@ -125,7 +173,10 @@ export default function FinanceExpenses() {
           <h1 className="text-lg font-bold text-ink">Expenses</h1>
         <button
           type="button"
-          onClick={() => showToast('Download started')}
+          onClick={() => {
+            if (filtered.length === 0) showToast('Nothing to download')
+            else downloadCsv(filtered)
+          }}
           className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
         >
           <Download size={15} />
@@ -136,22 +187,22 @@ export default function FinanceExpenses() {
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <SummaryCard
           title="Expense"
-          amount={EXPENSE_SUMMARY.expense.amount}
-          count={EXPENSE_SUMMARY.expense.count}
+          amount={summary.expense.amount}
+          count={summary.expense.count}
           icon={<Receipt size={18} />}
           iconClass="bg-primary/10 text-primary"
         />
         <SummaryCard
           title="Withdrawal"
-          amount={EXPENSE_SUMMARY.withdrawal.amount}
-          count={EXPENSE_SUMMARY.withdrawal.count}
+          amount={summary.withdrawal.amount}
+          count={summary.withdrawal.count}
           icon={<Banknote size={18} />}
           iconClass="bg-secondary/40 text-deep"
         />
         <SummaryCard
           title="Cash Top up"
-          amount={EXPENSE_SUMMARY.cashTopUp.amount}
-          count={EXPENSE_SUMMARY.cashTopUp.count}
+          amount={summary.cashTopUp.amount}
+          count={summary.cashTopUp.count}
           icon={<PiggyBank size={18} />}
           iconClass="bg-success/10 text-success"
         />
@@ -334,6 +385,32 @@ export default function FinanceExpenses() {
               </tr>
             </thead>
             <tbody>
+              {error ? (
+                <tr>
+                  <td colSpan={8} className="px-3 py-12 text-center text-sm">
+                    <p className="font-semibold text-ink">{error}</p>
+                    <button
+                      type="button"
+                      onClick={reload}
+                      className="mt-3 inline-flex h-9 items-center rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
+                    >
+                      Try again
+                    </button>
+                  </td>
+                </tr>
+              ) : loading && !data ? (
+                <tr>
+                  <td colSpan={8} className="px-3 py-12 text-center text-sm text-muted">
+                    Loading expenses...
+                  </td>
+                </tr>
+              ) : pageRows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-3 py-12 text-center text-sm text-muted">
+                    No expenses found for this period.
+                  </td>
+                </tr>
+              ) : null}
               {pageRows.map((row, index) => (
                 <tr
                   key={row.id}
@@ -361,9 +438,12 @@ export default function FinanceExpenses() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-primary/5 px-4 py-3">
           <p className="text-sm text-ink">
-            Showing {(currentPage - 1) * PAGE_SIZE + 1} to{' '}
-            {Math.min(currentPage * PAGE_SIZE, visible.length)} of{' '}
-            {totalRecords} expenses
+            {visible.length === 0
+              ? 'Showing 0 expenses'
+              : `Showing ${(currentPage - 1) * PAGE_SIZE + 1} to ${Math.min(
+                  currentPage * PAGE_SIZE,
+                  visible.length,
+                )} of ${totalRecords} expenses${data?.truncated ? ' (list cut short, narrow the dates)' : ''}`}
           </p>
           <div className="flex flex-wrap items-center gap-1">
             <PagerButton

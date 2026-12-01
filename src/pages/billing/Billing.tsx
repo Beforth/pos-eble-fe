@@ -18,7 +18,7 @@ import { CategoryRail } from '../../components/billing/CategoryRail'
 import { ItemGrid } from '../../components/billing/ItemGrid'
 import { VirtualKeyboard } from '../../components/common/VirtualKeyboard'
 import { KotView } from '../../components/billing/KotView'
-import { DummyBillModal, type DummyBillData } from '../../components/billing/DummyBillModal'
+import type { DummyBillData } from '../../components/billing/DummyBillModal'
 
 import { OpenItemModal } from '../../components/billing/OpenItemModal'
 import { ItemOptionsModal } from '../../components/billing/ItemOptionsModal'
@@ -593,6 +593,7 @@ export default function Billing() {
   >('Save & Print')
   const [dummyBillOpen, setDummyBillOpen] = useState(false)
   const [dummyBill, setDummyBill] = useState<DummyBillData | null>(null)
+  const [autoPrintBill, setAutoPrintBill] = useState(false)
   /**
    * The open server order this cart belongs to — set when a Live Orders card is
    * opened and when a counter bill is printed. Settle & Save updates and
@@ -626,6 +627,9 @@ export default function Billing() {
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
   const [saveDraftOpen, setSaveDraftOpen] = useState(false)
   const [printTicket, setPrintTicket] = useState<KotTicket | null>(null)
+  const [autoPrintKot, setAutoPrintKot] = useState(false)
+  /** When Save & Print sends a KOT, print the kitchen ticket first then this bill. */
+  const [pendingBillAfterKot, setPendingBillAfterKot] = useState<DummyBillData | null>(null)
 
   useEffect(() => {
     if (!encryptedOutletId) return
@@ -1859,11 +1863,15 @@ export default function Billing() {
               setLines([])
               setOrderNote('')
               cartHandedOff = true
-              // Test output: the kitchen ticket is what prints on eBill.
-              setPrintTicket({
-                ...saved,
-                customerName: customerInfo.name.trim() || saved.customerName,
-              })
+              // The kitchen ticket prints first: alone for eBill, before the bill
+              // for Save & Print (the bill is queued to print after the KOT closes).
+              if (action === 'Save & eBill' || action === 'Save & Print') {
+                setAutoPrintKot(true)
+                setPrintTicket({
+                  ...saved,
+                  customerName: customerInfo.name.trim() || saved.customerName,
+                })
+              }
             } catch (kotError) {
               showToast(
                 kotError instanceof Error
@@ -1975,23 +1983,35 @@ export default function Billing() {
         containerCharge,
         customerPaid: customerPaidAmt,
         tip: tipAmt,
+        isPaid: paidNow,
       }
       // A saved split prints its bills on eBill, one per share.
       if (action === 'Save & eBill' && splitBills.length > 0) {
         setSplitPrintQueue(splitBills)
         setSplitBills([])
       }
-      // The eBill goes out silently; only a print shows the receipt preview.
-      if (action !== 'Save & eBill') {
-        setDummyBill(nextBill)
-        setDummyBillOpen(true)
+      if (action === 'Save & Print') {
+        // Save & Print: when a KOT was sent for this bill, print the kitchen
+        // ticket first, then print the bill.
+        if (cartHandedOff) {
+          setPendingBillAfterKot(nextBill)
+          showToast(`Bill #${billNoValue} · printing KOT, then bill`)
+        } else {
+          setDummyBill(nextBill)
+          setAutoPrintBill(true)
+          setDummyBillOpen(true)
+          showToast(`Bill #${billNoValue} · printing bill`)
+        }
+        return
       }
-      showToast(
-        action === 'Save & eBill'
-          ? `eBill #${billNoValue} generated · table printed`
-          : `Bill #${billNoValue} ready to print · table printed`,
-      )
-      return
+      if (action === 'Save & eBill') {
+        showToast(
+          cartHandedOff
+            ? `eBill #${billNoValue} · printing KOT`
+            : `eBill #${billNoValue} generated · saved`,
+        )
+        return
+      }
     }
 
     showToast(
@@ -2439,6 +2459,10 @@ export default function Billing() {
             })),
           ),
         ]
+        const syncSubtotal = syncItems.reduce(
+          (sum, item) => sum + item.unit_price * item.qty,
+          0,
+        )
         if (charges && syncItems.length > 0) {
           const billedKotIds = billedKots
             .map((kot) => kot.id)
@@ -2446,22 +2470,18 @@ export default function Billing() {
           if (billedKotIds.length > 0) {
             await adoptOrderKotsApi(encryptedOutletId, resumeOrderId, billedKotIds)
           }
-          const subtotal = syncItems.reduce(
-            (sum, item) => sum + item.unit_price * item.qty,
-            0,
-          )
           await updateOrderApi(encryptedOutletId, resumeOrderId, {
             action: 'edit',
             customer_name: customer.name.trim(),
             customer_phone: customer.mobile.trim(),
-            my_amount: subtotal,
+            my_amount: syncSubtotal,
             tax: charges.tax,
             tax_breakdown: charges.taxBreakdown,
             round_off: charges.roundOff,
             discount: charges.discount,
             grand_total: Number.isFinite(charges.billTotal)
               ? charges.billTotal
-              : subtotal,
+              : syncSubtotal,
             items: syncItems,
           })
         }
@@ -2493,13 +2513,48 @@ export default function Billing() {
             setFocusKotNo(null)
             setCustomer(EMPTY_CUSTOMER)
             setResumeOrderId(null)
+            setAutoPrintKot(true)
             setPrintTicket({
               ...saved,
               customerName: customer.name.trim() || saved.customerName,
             })
-            showToast(`eBill · KOT ${saved.kotNo} sent · order ${order.order_no}`)
+            showToast(`eBill · KOT ${saved.kotNo} sent · printing`)
             return
           }
+        }
+        if (action === 'Save & Print') {
+          const nextBill: DummyBillData = {
+            billNo: String(order.bill_no ?? ''),
+            mode: 'print',
+            tableNo: selectedTableNo,
+            customerName: customer.name.trim(),
+            customerPhone: customer.mobile.trim(),
+            paymentLabel: paymentTypeLabel(payment, otherPayment?.type, cardOption),
+            createdAt: Date.now(),
+            items: syncItems.map((item) => ({
+              name: item.name,
+              qty: item.qty,
+              price: item.unit_price,
+            })),
+            kotCount: billedKots.length,
+            subtotal: syncSubtotal,
+            tax: charges?.tax ?? 0,
+            taxBreakdown: charges?.taxBreakdown ?? [],
+            total: Number.isFinite(charges?.billTotal) ? charges!.billTotal : syncSubtotal,
+            roundOff: charges?.roundOff ?? 0,
+            discount: charges?.discount ?? 0,
+            orderType,
+            deliveryCharge: charges?.deliveryCharge,
+            containerCharge: charges?.containerCharge,
+            customerPaid: charges?.customerPaid,
+            tip: charges?.tip,
+            isPaid: itsPaid && resumeOrderId === paidOrderId,
+          }
+          setDummyBill(nextBill)
+          setAutoPrintBill(true)
+          setDummyBillOpen(true)
+          showToast(`Bill #${order.bill_no ?? ''} · printing bill`)
+          return
         }
         showToast(
           `Bill #${order.bill_no ?? ''} ready to reprint · order ${order.order_no}`,
@@ -2601,12 +2656,13 @@ export default function Billing() {
         }
       }
       if (action === 'KOT & Print') {
+        setAutoPrintKot(true)
         setPrintTicket(saved)
       }
       const destLabel = saved.tableNo ? `${saved.tableNo}` : labelForOrderType(saved.orderType)
       showToast(
         action === 'KOT & Print'
-          ? `${destLabel} · KOT ${saved.kotNo} sent · Print preview ready`
+          ? `${destLabel} · KOT ${saved.kotNo} sent · printing`
           : `${destLabel} · KOT ${saved.kotNo} sent`,
       )
       if (hasTableSelected && action !== 'KOT & Print') {
@@ -2704,55 +2760,47 @@ export default function Billing() {
       />
 
       {dummyBillOpen && dummyBill ? (
-        dummyBill.mode === 'print' ? (
-          <BillReceipt
-            meta={{
-              billNo: String(dummyBill.billNo),
-              date: new Date(dummyBill.createdAt).toLocaleDateString('en-IN'),
-              time: new Date(dummyBill.createdAt).toLocaleTimeString('en-IN', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true,
-              }),
-              orderType:
-                hasTableSelected && selectedTableNo
-                  ? `${labelForOrderType(orderType)} · ${selectedTableNo}`
-                  : labelForOrderType(orderType),
-              cashier: billerName,
-              customerName: dummyBill.customerName,
-            }}
-            items={dummyBill.items.map((item) => ({
-              name: item.name,
-              note: item.kotNo != null ? `KOT ${item.kotNo}` : undefined,
-              qty: item.qty,
-              rate: item.price,
-            }))}
-            charges={{
-              taxBreakdown: dummyBill.taxBreakdown ?? [],
-              roundOff: dummyBill.roundOff ?? 0,
-              discount: dummyBill.discount ?? 0,
-              deliveryCharge: dummyBill.deliveryCharge,
-              containerCharge: dummyBill.containerCharge,
-              customerPaid: dummyBill.customerPaid,
-              tip: dummyBill.tip,
-              showDeliveryExtras: dummyBill.orderType === 'delivery',
-            }}
-            paymentMode={dummyBill.paymentLabel}
-            onClose={() => {
-              setDummyBillOpen(false)
-              setDummyBill(null)
-            }}
-          />
-        ) : (
-          <DummyBillModal
-            open={dummyBillOpen}
-            bill={dummyBill}
-            onClose={() => {
-              setDummyBillOpen(false)
-              setDummyBill(null)
-            }}
-          />
-        )
+        <BillReceipt
+          autoPrint={autoPrintBill}
+          meta={{
+            billNo: String(dummyBill.billNo),
+            date: new Date(dummyBill.createdAt).toLocaleDateString('en-IN'),
+            time: new Date(dummyBill.createdAt).toLocaleTimeString('en-IN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: true,
+            }),
+            orderType:
+              hasTableSelected && selectedTableNo
+                ? `${labelForOrderType(orderType)} · ${selectedTableNo}`
+                : labelForOrderType(orderType),
+            cashier: billerName,
+            customerName: dummyBill.customerName,
+          }}
+          items={dummyBill.items.map((item) => ({
+            name: item.name,
+            note: item.kotNo != null ? `KOT ${item.kotNo}` : undefined,
+            qty: item.qty,
+            rate: item.price,
+          }))}
+          charges={{
+            taxBreakdown: dummyBill.taxBreakdown ?? [],
+            roundOff: dummyBill.roundOff ?? 0,
+            discount: dummyBill.discount ?? 0,
+            deliveryCharge: dummyBill.deliveryCharge,
+            containerCharge: dummyBill.containerCharge,
+            customerPaid: dummyBill.customerPaid,
+            tip: dummyBill.tip,
+            showDeliveryExtras: dummyBill.orderType === 'delivery',
+          }}
+          paymentMode={dummyBill.paymentLabel}
+          paid={dummyBill.isPaid}
+          onClose={() => {
+            setDummyBillOpen(false)
+            setDummyBill(null)
+            setAutoPrintBill(false)
+          }}
+        />
       ) : null}
 
       <SplitBillModal
@@ -3228,6 +3276,7 @@ export default function Billing() {
 
       {splitPrintQueue.length > 0 ? (
         <BillReceipt
+          autoPrint
           key={splitPrintQueue[0].meta.billNo}
           meta={splitPrintQueue[0].meta}
           items={splitPrintQueue[0].items}
@@ -3239,8 +3288,19 @@ export default function Billing() {
 
       {printTicket && (
         <KOTPrintTemplate
+          autoPrint={autoPrintKot}
           ticket={printTicket}
-          onClose={() => setPrintTicket(null)}
+          onClose={() => {
+            setPrintTicket(null)
+            setAutoPrintKot(false)
+            if (pendingBillAfterKot) {
+              const bill = pendingBillAfterKot
+              setPendingBillAfterKot(null)
+              setDummyBill(bill)
+              setAutoPrintBill(true)
+              setDummyBillOpen(true)
+            }
+          }}
         />
       )}
     </div>

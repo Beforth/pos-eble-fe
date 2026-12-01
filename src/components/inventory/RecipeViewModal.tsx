@@ -16,37 +16,6 @@ interface RecipeViewModalProps {
   onClose: () => void
 }
 
-export function buildRecipeIngredients(recipeName: string): RecipeIngredient[] {
-  const presets: Record<string, RecipeIngredient[]> = {
-    'Chocolate Sandwich': [
-      { name: 'Chocolate Cream', quantity: '50', unit: 'GM', area: '' },
-      { name: 'Chocolate Spread', quantity: '30', unit: 'GM', area: '' },
-      { name: 'Chocolate Chips', quantity: '15', unit: 'GM', area: '' },
-      { name: 'Brioche Bread', quantity: '2', unit: 'pcs', area: '' },
-      { name: 'Chocolate Essence', quantity: '5', unit: 'ML', area: '' },
-    ],
-    'Choclate Sandwich': [
-      { name: 'Chocolate Cream', quantity: '50', unit: 'GM', area: '' },
-      { name: 'Chocolate Spread', quantity: '30', unit: 'GM', area: '' },
-      { name: 'Chocolate Chips', quantity: '15', unit: 'GM', area: '' },
-      { name: 'Brioche Bread', quantity: '2', unit: 'pcs', area: '' },
-      { name: 'Chocolate Essence', quantity: '5', unit: 'ML', area: '' },
-    ],
-  }
-
-  if (presets[recipeName]) return presets[recipeName]
-
-  if (recipeName.toLowerCase().includes('chocolate') || recipeName.toLowerCase().includes('choc')) {
-    return presets['Chocolate Sandwich']
-  }
-
-  return [
-    { name: 'Base Ingredient', quantity: '100', unit: 'GM', area: '' },
-    { name: 'Seasoning Mix', quantity: '10', unit: 'GM', area: '' },
-    { name: 'Oil', quantity: '5', unit: 'ML', area: '' },
-  ]
-}
-
 export function RecipeViewModal({
   open,
   recipeName,

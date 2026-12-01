@@ -1,6 +1,6 @@
 /* Shared domain types for the POS dashboard. */
 
-export type PaymentMethod = 'Cash' | 'Card' | 'Other' | 'Not Paid'
+export type PaymentMethod = 'Cash' | 'Card' | 'UPI' | 'Other' | 'Not Paid'
 
 export interface PaymentSlice {
   label: PaymentMethod
@@ -20,14 +20,14 @@ export interface ChartPoint {
   label: string
   dineIn: number
   parcel: number
+  delivery: number
   online: number
 }
 
-export type ChannelKey = 'dineIn' | 'parcel' | 'online'
+export type ChannelKey = 'dineIn' | 'parcel' | 'delivery' | 'online'
 
 export interface ChartStatus {
   successful: number
-  complementary: number
   cancelled: number
 }
 
@@ -111,8 +111,14 @@ export interface SupportContact {
   phone: string
 }
 
+export type ActionKey = 'missing-description' | 'missing-photo'
+
+export interface ActionCenterData {
+  items: Array<{ key: ActionKey; count: number }>
+}
+
 export interface QuickHelpData {
-  outletId: string
+  outletCode: string
   hours: string
   contact: SupportContact
 }

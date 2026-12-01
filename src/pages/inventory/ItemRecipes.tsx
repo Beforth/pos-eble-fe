@@ -20,7 +20,7 @@ import { SearchableSelect } from '../../components/inventory/SearchableSelect'
 import {
   RecipeViewModal,
 } from '../../components/inventory/RecipeViewModal'
-import { RecipeModificationLogModal } from '../../components/inventory/RecipeModificationLogModal'
+import { ChangeLogModal } from '../../components/inventory/ChangeLogModal'
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal'
 import { SortableTh } from '../../components/common/SortableTh'
 import { PaginationControls } from '../../components/common/PaginationControls'
@@ -244,7 +244,10 @@ export default function ItemRecipes() {
   const [rows, setRows] = useState<ItemRecipe[]>([])
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [viewRecipe, setViewRecipe] = useState<ItemRecipe | null>(null)
-  const [logRecipeName, setLogRecipeName] = useState<string | null>(null)
+  const [logRecord, setLogRecord] = useState<{
+    id: string
+    name: string
+  } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<{
     type: 'single' | 'multiple'
     id?: string
@@ -676,7 +679,7 @@ export default function ItemRecipes() {
                         <RowActionButton
                           boxed
                           label="View Log"
-                          onClick={() => setLogRecipeName(row.item_name)}
+                          onClick={() => setLogRecord({ id: row.id, name: row.item_name })}
                         >
                           <ClipboardEyeIcon />
                         </RowActionButton>
@@ -712,11 +715,10 @@ export default function ItemRecipes() {
         }
         onClose={() => setViewRecipe(null)}
       />
-      <RecipeModificationLogModal
-        open={Boolean(logRecipeName)}
-        recipeName={logRecipeName}
-        onClose={() => setLogRecipeName(null)}
-        onDownload={() => showToast('File downloaded')}
+      <ChangeLogModal
+        kind="recipes"
+        record={logRecord}
+        onClose={() => setLogRecord(null)}
       />
       <ConfirmDeleteModal
         open={Boolean(pendingDelete)}

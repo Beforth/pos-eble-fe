@@ -28,17 +28,16 @@ export const salesStats: SalesStats = {
 
 /** 4-hour stacked channel series for the Sales chart. */
 export const channelSeries: ChartPoint[] = [
-  { label: '12:00am - 04:00am', dineIn: 0, parcel: 0, online: 0 },
-  { label: '04:00am - 08:00am', dineIn: 40, parcel: 20, online: 0 },
-  { label: '08:00am - 12:00pm', dineIn: 200, parcel: 150, online: 95 },
-  { label: '12:00pm - 04:00pm', dineIn: 0, parcel: 600, online: 205 },
-  { label: '04:00pm - 08:00pm', dineIn: 0, parcel: 530, online: 160 },
-  { label: '08:00pm - 12:00am', dineIn: 0, parcel: 300, online: 23 },
+  { label: '12:00am - 04:00am', dineIn: 0, parcel: 0, delivery: 0, online: 0 },
+  { label: '04:00am - 08:00am', dineIn: 40, parcel: 20, delivery: 0, online: 0 },
+  { label: '08:00am - 12:00pm', dineIn: 200, parcel: 150, delivery: 0, online: 95 },
+  { label: '12:00pm - 04:00pm', dineIn: 0, parcel: 600, delivery: 0, online: 205 },
+  { label: '04:00pm - 08:00pm', dineIn: 0, parcel: 530, delivery: 0, online: 160 },
+  { label: '08:00pm - 12:00am', dineIn: 0, parcel: 300, delivery: 0, online: 23 },
 ]
 
 export const chartStatus: ChartStatus = {
   successful: 17,
-  complementary: 0,
   cancelled: 0,
 }
 
@@ -162,7 +161,7 @@ export const expenses: ExpensesData = {
 }
 
 export const quickHelp: QuickHelpData = {
-  outletId: '133856',
+  outletCode: '133856',
   hours: '10 AM - 7 PM',
   contact: {
     name: 'Pandey Ashutosh',
@@ -170,8 +169,3 @@ export const quickHelp: QuickHelpData = {
     phone: '+91 98200 12345',
   },
 }
-
-export const syncStatus = {
-  posSyncedMinutesAgo: 4,
-  ordersSyncedMinutesAgo: 14,
-} as const

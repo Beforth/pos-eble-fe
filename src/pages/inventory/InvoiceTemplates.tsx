@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
+import { useInventorySettings } from '../../utils/useInventorySettings'
 
-import { showToast } from '../../utils/toast'
 import { createPortal } from 'react-dom'
 import { useNavigate } from '../../utils/inventoryRouter'
 import { Check, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react'
@@ -206,6 +206,13 @@ export default function InvoiceTemplates() {
   const [previewIndex, setPreviewIndex] = useState<number | null>(null)
 
 
+  const { settings, save } = useInventorySettings(true)
+
+  useEffect(() => {
+    const stored = settings?.preferences.invoice_templates
+    if (stored) setSelectedByTab((prev) => ({ ...prev, ...stored }))
+  }, [settings])
+
   const templates = TEMPLATES_BY_TAB[activeTab]
   const selectedId = selectedByTab[activeTab]
 
@@ -219,9 +226,11 @@ export default function InvoiceTemplates() {
     if (previewIndex == null) return
     const template = templates[previewIndex]
     if (!template) return
-    setSelectedByTab((prev) => ({ ...prev, [activeTab]: template.id }))
+    const next = { ...selectedByTab, [activeTab]: template.id }
     setPreviewIndex(null)
-    showToast(`${template.name} selected`)
+    void save({ preferences: { invoice_templates: next } }).then((saved) => {
+      if (saved) setSelectedByTab(next)
+    })
   }
 
   function openFullScreen() {

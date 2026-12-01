@@ -63,8 +63,8 @@ export function rangeToQuery(range: DashboardRange): {
 
 /**
  * Fetch one dashboard metric whenever the outlet or date range changes.
- * Panels get ``{ data, loading, error, refetch }`` — data is ``null`` while
- * loading or on error.
+ * Panels get ``{ data, loading, error, updatedAt, refetch }`` — data is ``null``
+ * while loading or on error; ``updatedAt`` is when ``data`` was last fetched.
  */
 export function useDashboardMetric<T>(
   outletId: string | null | undefined,
@@ -75,6 +75,7 @@ export function useDashboardMetric<T>(
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
 
   const { from, to } = useMemo(() => rangeToQuery(range ?? { value: 'today' }), [range])
 
@@ -83,10 +84,14 @@ export function useDashboardMetric<T>(
     setLoading(true)
     setError(null)
     fetcher(outletId, from, to)
-      .then((result) => setData(result))
+      .then((result) => {
+        setData(result)
+        setUpdatedAt(Date.now())
+      })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : 'Failed to load')
         setData(null)
+        setUpdatedAt(null)
       })
       .finally(() => setLoading(false))
   }, [outletId, fetcher, from, to, refreshKey])
@@ -95,5 +100,5 @@ export function useDashboardMetric<T>(
     load()
   }, [load])
 
-  return { data, loading, error, refetch: load }
+  return { data, loading, error, updatedAt, refetch: load }
 }
