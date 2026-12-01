@@ -1,19 +1,34 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { formatMinutesAgo } from '../../utils/format'
 import { TooltipWrapper } from '../common/TooltipWrapper'
 
-interface SyncStatusItem {
-  label: string
-  minutesAgo: number
+/** "Updated N mins ago", re-counted while the page stays open. */
+function UpdatedAgo({ at }: { at: number }) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const minutes = Math.max(0, Math.floor((now - at) / 60_000))
+
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="size-1.5 rounded-full bg-success" />
+      Updated {formatMinutesAgo(minutes)}
+    </span>
+  )
 }
 
 interface PageContainerProps {
   title: ReactNode
   actions?: ReactNode
-  /** Extra control shown on the right of the sync row (e.g. Action Center). */
+  /** Extra control shown on the right of the "Updated" row. */
   syncActions?: ReactNode
-  syncStatus?: SyncStatusItem[]
+  /** Epoch ms of the last successful data fetch; omit or null to hide. */
+  updatedAt?: number | null
   onRefresh?: () => void
   /** When false, the refresh icon spins only on click (no hover rotate). */
   refreshHoverRotate?: boolean
@@ -25,7 +40,7 @@ export function PageContainer({
   title,
   actions,
   syncActions,
-  syncStatus,
+  updatedAt,
   onRefresh,
   refreshHoverRotate = true,
   className = '',
@@ -72,15 +87,10 @@ export function PageContainer({
         </div>
       </div>
 
-      {(syncStatus && syncStatus.length > 0) || syncActions ? (
+      {updatedAt || syncActions ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-            {syncStatus?.map((item) => (
-              <span key={item.label} className="flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-success" />
-                {item.label} synced {formatMinutesAgo(item.minutesAgo)}
-              </span>
-            ))}
+            {updatedAt ? <UpdatedAgo at={updatedAt} /> : null}
           </div>
           {syncActions}
         </div>

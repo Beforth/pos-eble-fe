@@ -1,23 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, FileText, Search, X } from 'lucide-react'
+
+import {
+  listIncomingPurchaseOrdersApi,
+  type IncomingPurchaseOrder,
+} from '../../services/inventoryService'
+import { useReport } from '../../utils/useReport'
 
 interface SelectPurchaseOrderModalProps {
   open: boolean
   onClose: () => void
-  onSelect?: (poNumber: string) => void
+  /** Omit where there is nothing to pick from; the list stays empty. */
+  outletId?: string | null
+  onSelect?: (order: IncomingPurchaseOrder) => void
   title?: string
 }
 
 export function SelectPurchaseOrderModal({
   open,
   onClose,
-  onSelect: _onSelect,
+  outletId,
+  onSelect,
   title = 'Purchase Order',
 }: SelectPurchaseOrderModalProps) {
   const [query, setQuery] = useState('')
   const [supplierView, setSupplierView] = useState(false)
   const [sort, setSort] = useState('oldest')
+  const load = useCallback(
+    () =>
+      open && outletId ? listIncomingPurchaseOrdersApi(outletId) : null,
+    [open, outletId],
+  )
+  const { data, loading } = useReport(load)
+  const term = query.trim().toLowerCase()
+  const orders = (data ?? []).filter((order) =>
+    `${order.po_number} ${order.buyer_name}`.toLowerCase().includes(term),
+  )
+  // the API returns oldest first
+  if (sort === 'newest') orders.reverse()
 
   useEffect(() => {
     if (!open) return
@@ -128,21 +149,59 @@ export function SelectPurchaseOrderModal({
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-          <span className="relative mb-4 text-muted">
-            <FileText size={56} strokeWidth={1.25} className="text-muted/50" />
-            <Search
-              size={24}
-              className="absolute -bottom-1 -right-2 rounded-full bg-card p-0.5 text-muted"
-            />
-          </span>
-          <p className="text-base font-semibold text-ink">No Record Found</p>
-          {query.trim() ? (
-            <p className="mt-1 text-sm text-muted">
-              No purchase orders match “{query.trim()}”.
+        {orders.length > 0 ? (
+          <ul className="min-h-0 flex-1 overflow-y-auto">
+            {orders.map((order) => (
+              <li key={order.id} className="border-b border-line">
+                <button
+                  type="button"
+                  onClick={() => onSelect?.(order)}
+                  className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left hover:bg-page"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold text-ink">
+                      {order.po_number}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {supplierView
+                        ? order.lines
+                            .map((line) => line.raw_material_name)
+                            .join(', ')
+                        : order.buyer_name}
+                      {' · '}
+                      {order.delivery_date}
+                    </span>
+                  </span>
+                  <span className="text-sm tabular-nums text-ink">
+                    {order.grand_total}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+            <span className="relative mb-4 text-muted">
+              <FileText
+                size={56}
+                strokeWidth={1.25}
+                className="text-muted/50"
+              />
+              <Search
+                size={24}
+                className="absolute -bottom-1 -right-2 rounded-full bg-card p-0.5 text-muted"
+              />
+            </span>
+            <p className="text-base font-semibold text-ink">
+              {loading ? 'Loading…' : 'No Record Found'}
             </p>
-          ) : null}
-        </div>
+            {term && !loading ? (
+              <p className="mt-1 text-sm text-muted">
+                No purchase orders match “{query.trim()}”.
+              </p>
+            ) : null}
+          </div>
+        )}
       </aside>
     </div>,
     document.body,

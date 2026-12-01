@@ -5,6 +5,7 @@ function authToken(): string | undefined {
   return localStorage.getItem(AUTH_TOKEN_KEY) ?? undefined
 }
 import type {
+  ActionCenterData,
   ChartPoint,
   ChartStatus,
   ExpenseType,
@@ -28,8 +29,14 @@ export interface TotalSalesDto {
 }
 
 export interface SalesChartDto {
-  series: Array<{ label: string; dineIn: string; parcel: string; online: string }>
-  status: { totalOrders: number; successful: number; complementary: number; cancelled: number }
+  series: Array<{
+    label: string
+    dineIn: string
+    parcel: string
+    delivery: string
+    online: string
+  }>
+  status: { totalOrders: number; successful: number; cancelled: number }
 }
 
 export interface OrderTypeRowDto {
@@ -110,6 +117,7 @@ export async function getDashboardSalesChartApi(
       label: point.label,
       dineIn: toNumber(point.dineIn),
       parcel: toNumber(point.parcel),
+      delivery: toNumber(point.delivery),
       online: toNumber(point.online),
     })),
     status: dto.status,
@@ -257,4 +265,12 @@ export async function getDashboardExpensesApi(
       type: line.type,
     })),
   }
+}
+
+/** Action Center: menu items still missing a description or a photo. */
+export async function getDashboardActionCenterApi(outletId: string): Promise<ActionCenterData> {
+  return apiRequest<ActionCenterData>(dashboardPath(outletId, 'action-center'), {
+    method: 'GET',
+    token: authToken(),
+  })
 }

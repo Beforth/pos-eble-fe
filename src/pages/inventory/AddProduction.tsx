@@ -335,7 +335,7 @@ export default function AddProduction() {
             </div>
 
             {!isView ? (
-              <div className="grid gap-3 lg:grid-cols-[1.4fr_0.7fr_0.8fr_auto] lg:items-end">
+              <div className="grid gap-3 lg:grid-cols-[1.4fr_0.7fr_0.8fr_auto] lg:items-start">
                 <div>
                   <SearchableSelect
                     label="Raw Material"
@@ -388,7 +388,7 @@ export default function AddProduction() {
                   onChange={setFromUnit}
                   onAddNew={quickAdd.handler('unit', (row) => setFromUnit(row.name))}
                 />
-                <div className="flex items-end">
+                <div className="flex items-end lg:mt-[26px]">
                   <OutlineButton onClick={handleAddFrom}>
                     <Plus size={15} />
                     Add Item
@@ -533,7 +533,7 @@ export default function AddProduction() {
               </OutlineButton>
             </div>
 
-            <div className="grid gap-3 lg:grid-cols-[1.4fr_0.7fr_0.8fr] lg:items-end">
+            <div className="grid gap-3 lg:grid-cols-[1.4fr_0.7fr_0.8fr] lg:items-start">
               <div>
                 <SearchableSelect
                   label="Output Raw Material"

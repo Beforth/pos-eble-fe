@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ChevronLeft,
   ChevronRight,
@@ -155,6 +155,21 @@ interface RowItem {
   rank?: number
 }
 
+/** `?missing=` filters opened from the Action Center (same rules as its counts). */
+const MISSING_FILTERS: Record<
+  string,
+  { label: string; matches: (item: Item) => boolean }
+> = {
+  description: {
+    label: 'a description',
+    matches: (item) => !item.description?.trim(),
+  },
+  photo: {
+    label: 'a photo',
+    matches: (item) => !item.images?.some((image) => image.image),
+  },
+}
+
 /**
  * Whether the item is on sale on this one menu: in stock overall and not
  * switched off for `channelId`. Each menu (Base, Zomato, Swiggy ...) keeps its
@@ -233,6 +248,8 @@ export default function BaseMenu({
   const isSchedule = mode === 'schedule'
   const channel = MENU_CHANNELS[channelId]
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const missingFilter = MISSING_FILTERS[searchParams.get('missing') ?? '']
   const { encryptedOutletId } = useAuth()
   const { channels } = useMenuChannels()
 
@@ -335,7 +352,8 @@ export default function BaseMenu({
 
     async function loadItems() {
       try {
-        const force = { force: refreshKey > 0 }
+        // A filtered view must agree with the server's counts, so skip the cache.
+        const force = { force: refreshKey > 0 || Boolean(missingFilter) }
         const allItems = isAllCategories
           ? await fetchAllItemsCached(outletId, force)
           : await fetchCategoryItemsCached(outletId, categoryId, force)
@@ -363,7 +381,7 @@ export default function BaseMenu({
     return () => {
       cancelled = true
     }
-  }, [encryptedOutletId, categoryId, isAllCategories, refreshKey, currentChannelId])
+  }, [encryptedOutletId, categoryId, isAllCategories, refreshKey, currentChannelId, missingFilter])
 
   // New categories created by an import / bulk add must show up without a
   // page refresh: reload this page's list and the shared one (Billing etc.).
@@ -395,6 +413,11 @@ export default function BaseMenu({
     const q = query.trim().toLowerCase()
     const result = items.filter((item) => {
       if (!isAllCategories && item.categoryId !== categoryId) return false
+      if (missingFilter) {
+        // Judged on the saved item, so a row being edited does not vanish.
+        const saved = rawItemsMap.get(item.id)
+        if (!saved?.is_active || !missingFilter.matches(saved)) return false
+      }
       if (!q) return true
       return (
         item.name.toLowerCase().includes(q) ||
@@ -410,14 +433,14 @@ export default function BaseMenu({
       })
     }
     return result
-  }, [categoryId, isAllCategories, items, query, rankWise])
+  }, [categoryId, isAllCategories, items, query, rankWise, missingFilter, rawItemsMap])
 
   const totalRecords = filtered.length
   const totalPages = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE))
 
   useEffect(() => {
     setPage(1)
-  }, [categoryId, query])
+  }, [categoryId, query, missingFilter])
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages)
@@ -1101,6 +1124,22 @@ export default function BaseMenu({
               </select>
             </div>
 
+            {missingFilter ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-primary/5 px-3 py-2 text-sm text-ink">
+                <span>Showing active items without {missingFilter.label}.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchParams({}, { replace: true })
+                    setSelected(new Set())
+                  }}
+                  className="cursor-pointer text-sm font-semibold text-primary hover:underline"
+                >
+                  Show all items
+                </button>
+              </div>
+            ) : null}
+
             <div className="menu-panel-items-scroll">
             <table className="min-w-full text-left text-sm">
               <thead className="border-b border-line bg-page text-sm font-semibold text-ink">
@@ -1136,7 +1175,9 @@ export default function BaseMenu({
                       colSpan={8}
                       className="px-3 py-10 text-center text-sm text-muted"
                     >
-                      No items in this category.
+                      {missingFilter
+                        ? `No items here are missing ${missingFilter.label}.`
+                        : 'No items in this category.'}
                     </td>
                   </tr>
                 ) : (

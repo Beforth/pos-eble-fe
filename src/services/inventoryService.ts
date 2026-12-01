@@ -445,6 +445,8 @@ export type SupplierPayload = {
 }
 
 export type PurchaseLine = {
+  batch_no?: string
+  expiry_date?: string | null
   raw_material_id: string
   raw_material_name: string
   qty: string
@@ -459,6 +461,7 @@ export type PurchaseLine = {
 }
 
 export type Purchase = {
+  purchase_order_id?: string | null
   id: string
   source_type: string
   supplier_id: string | null
@@ -480,6 +483,7 @@ export type Purchase = {
 }
 
 export type PurchasePayload = {
+  purchase_order_id?: string | null
   source_type: string
   supplier_id?: string | null
   restaurant_id?: string | null
@@ -502,6 +506,8 @@ export type PurchasePayload = {
     sgst?: string
     igst?: string
     note?: string
+    batch_no?: string
+    expiry_date?: string | null
   }[]
 }
 
@@ -520,6 +526,7 @@ export type SimpleDocLine = {
 }
 
 export type PurchaseOrder = {
+  other_details?: OtherDetails
   id: string
   source_type: string
   supplier_id: string | null
@@ -541,6 +548,7 @@ export type PurchaseOrder = {
 }
 
 export type PurchaseOrderPayload = {
+  other_details?: OtherDetails
   source_type: string
   supplier_id?: string | null
   restaurant_id?: string | null
@@ -1016,6 +1024,8 @@ export type TaxedDocLine = {
 }
 
 export type Sale = {
+  purchase_order_id?: string | null
+  other_details?: OtherDetails
   id: string
   source_type: string
   supplier_id: string | null
@@ -1041,6 +1051,8 @@ export type Sale = {
 }
 
 export type SalePayload = {
+  purchase_order_id?: string | null
+  other_details?: OtherDetails
   source_type: string
   supplier_id?: string | null
   restaurant_id?: string | null
@@ -1071,6 +1083,8 @@ export type SalePayload = {
 }
 
 export type StockTransfer = {
+  purchase_order_id?: string | null
+  other_details?: OtherDetails
   id: string
   source_type: string
   supplier_id: string | null
@@ -1092,6 +1106,8 @@ export type StockTransfer = {
 }
 
 export type StockTransferPayload = {
+  purchase_order_id?: string | null
+  other_details?: OtherDetails
   source_type: string
   supplier_id?: string | null
   restaurant_id?: string | null
@@ -2532,7 +2548,29 @@ export async function listPurchaseSalesReturnReportApi(
   )
 }
 
+export type OtherDetails = {
+  bank_name?: string
+  bank_branch?: string
+  ifsc?: string
+  account_number?: string
+  register_address?: string
+  shipping_address?: string
+  reverse_charge?: boolean
+  terms?: string
+}
+
+export type InventoryPreferences = {
+  transfer?: {
+    rounding: string
+    show_cess_tax: boolean
+    use_avg_purchase_price: boolean
+  }
+  wastage?: { amount_based_approval: boolean }
+  invoice_templates?: Record<string, string>
+}
+
 export type InventorySettings = {
+  preferences: InventoryPreferences
   stock_update_cycle: string
   default_update_inventory_stock: boolean
   allow_negative_stock: boolean
@@ -2545,6 +2583,7 @@ export type InventorySettings = {
 }
 
 export type InventorySettingsPayload = Partial<{
+  preferences: InventoryPreferences
   stock_update_cycle: string
   default_update_inventory_stock: boolean
   allow_negative_stock: boolean
@@ -2638,4 +2677,185 @@ export async function getDashboardSummaryApi(
     `${dashboardPath(outletId)}${qs ? `?${qs}` : ''}`,
     { method: 'GET', token: authToken() },
   )
+}
+
+// --- incoming POs, orderwise consumption, costing, bill payments -----------
+
+export type IncomingPurchaseOrder = PurchaseOrder & {
+  buyer_id: string
+  buyer_name: string
+}
+
+export function listIncomingPurchaseOrdersApi(
+  outletId: string,
+): Promise<IncomingPurchaseOrder[]> {
+  return loadAllPages((page) =>
+    apiRequest<PaginatedList<IncomingPurchaseOrder>>(
+      `${poPath(outletId, 'incoming/')}?page=${page}`,
+      { method: 'GET', token: authToken() },
+    ),
+  )
+}
+
+export type OrderwiseConsumptionRow = {
+  reference: string
+  date: string
+  raw_material_name: string
+  unit_name: string
+  qty: string
+}
+
+export type FoodCostingRow = {
+  date: string
+  menu_name: string
+  category_name: string
+  order_type: string
+  qty: string
+  cost: string
+}
+
+export type SemiFinishedCostingRow = {
+  production_name: string
+  output_name: string
+  output_qty: string
+  unit_name: string
+  total_cost: string
+  unit_cost: string
+}
+
+export type BillPaymentReport = {
+  rows: {
+    invoice_number: string
+    invoice_date: string
+    party_name: string
+    total: string
+    paid: string
+    pending: string
+    payment_status: string
+  }[]
+  totals: { total: string; paid: string; pending: string }
+}
+
+function getReport<T>(
+  outletId: string,
+  slug: string,
+  params: Record<string, string>,
+): Promise<T> {
+  return apiRequest<T>(
+    `${reportPath(outletId, slug)}?${new URLSearchParams(params)}`,
+    { method: 'GET', token: authToken() },
+  )
+}
+
+export function getOrderwiseConsumptionApi(
+  outletId: string,
+  params: { source: string; search: string; date_from: string; date_to: string },
+) {
+  return getReport<OrderwiseConsumptionRow[]>(
+    outletId,
+    'orderwise-consumption',
+    params,
+  )
+}
+
+export function getFoodCostingApi(
+  outletId: string,
+  params: { date_from: string; date_to: string },
+) {
+  return getReport<FoodCostingRow[]>(outletId, 'food-costing', params)
+}
+
+export function getSemiFinishedCostingApi(outletId: string, search: string) {
+  return getReport<SemiFinishedCostingRow[]>(outletId, 'semi-finished-costing', {
+    search,
+  })
+}
+
+export function getPurchaseBillPaymentsApi(
+  outletId: string,
+  params: { source_type: string; date_from: string; date_to: string },
+) {
+  return getReport<BillPaymentReport>(
+    outletId,
+    'purchase-bill-payments',
+    params,
+  )
+}
+
+export type InventoryChangeLog = {
+  created_at: string
+  before: Record<string, string>
+  after: Record<string, string>
+  user_name: string
+  ip_address: string
+}
+
+/** Latest page (newest first) of a raw material's or recipe's edit history. */
+export function listInventoryChangeLogsApi(
+  outletId: string,
+  kind: 'raw-materials' | 'recipes',
+  id: string,
+): Promise<PaginatedList<InventoryChangeLog>> {
+  return apiRequest<PaginatedList<InventoryChangeLog>>(
+    `/api/v1/inventory/${outletId}/${kind}/${id}/logs/`,
+    { method: 'GET', token: authToken() },
+  )
+}
+
+export type PoReceivedRow = {
+  po_number: string
+  date: string
+  party_name: string
+  status: 'pending' | 'partial' | 'received'
+  ordered_amount: string
+  received_amount: string
+}
+
+export type VarianceRow = {
+  po_number: string
+  date: string | null
+  party_name: string
+  raw_material_name: string
+  unit_name: string
+  expected_qty: string
+  actual_qty: string
+  variance_qty: string
+  variance_amount: string
+}
+
+export type ExpiryBatchRow = {
+  raw_material_name: string
+  batch_no: string
+  expiry_date: string | null
+  qty: string
+  unit_name: string
+  source: string
+}
+
+export function getPoReceivedReportApi(
+  outletId: string,
+  params: { date_from: string; date_to: string },
+) {
+  return getReport<PoReceivedRow[]>(outletId, 'po-received', params)
+}
+
+export function getPoVarianceReportApi(
+  outletId: string,
+  params: { date_from: string; date_to: string },
+) {
+  return getReport<VarianceRow[]>(outletId, 'po-variance', params)
+}
+
+export function getSalesTransferVarianceApi(
+  outletId: string,
+  params: { mode: string; date_from: string; date_to: string },
+) {
+  return getReport<VarianceRow[]>(outletId, 'sales-transfer-variance', params)
+}
+
+export function getExpiryBatchReportApi(
+  outletId: string,
+  params: { view: string; within_days: string; search: string },
+) {
+  return getReport<ExpiryBatchRow[]>(outletId, 'expiry-batchwise', params)
 }

@@ -2,11 +2,10 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 
 import { showToast } from '../../utils/toast'
 import { downloadCsv } from '../../utils/exportCsv'
-import { ChevronDown, ChevronRight, FileText } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, X } from 'lucide-react'
 import { InventoryPageShell } from '../layout/InventoryPageShell'
 import { SearchableSelect } from './SearchableSelect'
 import { ReportEmptyState } from './ReportUnavailableNotice'
-import { OutlineButton } from '../menu/MenuActionButtons'
 import { useAuth } from '../../auth/AuthContext'
 import { ApiError } from '../../services/apiClient'
 import {
@@ -19,6 +18,52 @@ const todayIso = () => new Date().toISOString().slice(0, 10)
 // the latest documents are from earlier in the previous month.
 const defaultFromIso = () =>
   new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
+const num = (value: string) => {
+  const n = parseFloat(value)
+  return Number.isFinite(n) ? n : 0
+}
+const fmtMoney = (value: number) =>
+  value.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+
+const DATE_INPUT =
+  'h-9 rounded-md border border-line bg-card px-2 text-sm text-ink outline-none focus:border-primary'
+
+/** Thin bar showing how much of the total has been paid. */
+function PaidBar({ total, paid }: { total: number; paid: number }) {
+  const pct = total > 0 ? Math.min(100, Math.max(0, (paid / total) * 100)) : 0
+  return (
+    <div className="ml-auto flex w-32 items-center gap-2">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-page">
+        <div
+          className="h-full rounded-full bg-success"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className="w-9 text-right text-xs tabular-nums text-muted">
+        {Math.round(pct)}%
+      </span>
+    </div>
+  )
+}
+
+function PendingPill({ value }: { value: number }) {
+  if (value <= 0.0005) {
+    return (
+      <span className="inline-block rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">
+        Settled
+      </span>
+    )
+  }
+  return (
+    <span className="inline-block rounded-full bg-danger/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-danger">
+      ₹{fmtMoney(value)}
+    </span>
+  )
+}
 
 function ExportMenu({
   onExportPage,
@@ -51,11 +96,11 @@ function ExportMenu({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
+        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover"
       >
-        <FileText size={15} className="text-muted" />
+        <Download size={15} />
         Export
-        <ChevronDown size={14} className="text-muted" />
+        <ChevronDown size={14} />
       </button>
       {open ? (
         <ul className="absolute right-0 z-40 mt-1.5 min-w-[180px] overflow-hidden rounded-md border border-line bg-card py-1 shadow-lg">
@@ -188,54 +233,70 @@ export function PaymentSummaryReportPage({
     showToast(`Exported ${lines.length} rows`)
   }
 
+  const rangeLabel =
+    applied.fromDate === applied.toDate
+      ? applied.fromDate
+      : `${applied.fromDate} → ${applied.toDate}`
+
   return (
     <InventoryPageShell activeItem="other-reports">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-ink">{title}</h1>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-ink">{title}</h1>
+          <p className="mt-0.5 text-sm text-muted">{rangeLabel}</p>
+        </div>
         <ExportMenu
           onExportPage={() => exportRows('page')}
           onExportAll={() => exportRows('all')}
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4">
-        <div className="min-w-[180px]">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-card p-2">
+        <div className="min-w-[200px] flex-1">
           <SearchableSelect
-            label={partyFilterLabel}
+            label=""
             value={party}
             options={['All', ...partyNames]}
-            placeholder="All"
+            placeholder={`All ${partyFilterLabel.toLowerCase()}`}
             searchPlaceholder="Search"
             includePlaceholderOption={false}
             onChange={setParty}
           />
         </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            From Date
-          </label>
+        <div className="flex items-center gap-1.5">
           <input
             type="date"
             value={fromDate}
+            max={toDate}
+            aria-label="From date"
             onChange={(event) => setFromDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-2.5 text-sm outline-none focus:border-primary"
+            className={DATE_INPUT}
           />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-ink">
-            To Date
-          </label>
+          <span className="text-sm text-muted">to</span>
           <input
             type="date"
             value={toDate}
+            min={fromDate}
+            aria-label="To date"
             onChange={(event) => setToDate(event.target.value)}
-            className="h-10 rounded-md border border-line bg-card px-2.5 text-sm outline-none focus:border-primary"
+            className={DATE_INPUT}
           />
         </div>
-        <OutlineButton onClick={handleSearch}>Search</OutlineButton>
-        <OutlineButton variant="gray" onClick={handleClear}>
-          Clear
-        </OutlineButton>
+        <button
+          type="button"
+          onClick={handleSearch}
+          className="h-9 rounded-md bg-ink px-4 text-sm font-medium text-card hover:opacity-90"
+        >
+          Apply
+        </button>
+        <button
+          type="button"
+          onClick={handleClear}
+          className="inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-sm font-medium text-muted hover:bg-page hover:text-ink"
+        >
+          <X size={14} />
+          Reset
+        </button>
       </div>
 
       {report.rows.length === 0 ? (
@@ -245,98 +306,150 @@ export function PaymentSummaryReportPage({
           <ReportEmptyState title={emptyTitle} />
         )
       ) : (
-        <div className="overflow-hidden rounded-xl border border-line bg-card">
+        <div className="overflow-hidden rounded-lg border border-line bg-card">
           <div className="overflow-x-auto">
-            <table className="min-w-[700px] w-full text-left text-sm">
-              <thead className="border-b border-line bg-page text-xs font-semibold text-ink">
-                <tr>
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-line bg-page text-xs uppercase tracking-wide text-muted">
                   <th className="w-10 px-3 py-2.5" />
-                  <th className="px-3 py-2.5">{partyColumn}</th>
-                  <th className="px-3 py-2.5 text-right">{totalColumn}</th>
-                  <th className="px-3 py-2.5 text-right">Paid (₹)</th>
-                  <th className="px-3 py-2.5 text-right">Pending (₹)</th>
+                  <th className="px-2 py-2.5 font-semibold">{partyColumn}</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">
+                    {totalColumn}
+                  </th>
+                  <th className="px-3 py-2.5 text-right font-semibold">
+                    Paid (₹)
+                  </th>
+                  <th className="px-3 py-2.5 text-right font-semibold">
+                    Progress
+                  </th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Pending</th>
                 </tr>
               </thead>
               <tbody>
-                {report.rows.map((row, index) => (
-                  <Fragment key={row.party_name}>
-                    <tr
-                      className={`border-b border-line ${
-                        index % 2 === 1 ? 'bg-page/50' : 'bg-card'
-                      }`}
-                    >
-                      <td className="px-3 py-2">
-                        <button
-                          type="button"
-                          aria-label={`Show payments of ${row.party_name}`}
-                          onClick={() => toggle(row.party_name)}
-                          className="inline-flex size-6 items-center justify-center rounded text-muted hover:bg-page"
-                        >
-                          {expanded.has(row.party_name) ? (
-                            <ChevronDown size={14} />
-                          ) : (
-                            <ChevronRight size={14} />
-                          )}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2 font-medium text-ink">
-                        {row.party_name}
-                      </td>
-                      <td className="px-3 py-2 text-right">{row.total}</td>
-                      <td className="px-3 py-2 text-right">{row.paid}</td>
-                      <td className="px-3 py-2 text-right font-semibold text-ink">
-                        {row.pending}
-                      </td>
-                    </tr>
-                    {expanded.has(row.party_name) ? (
-                      <tr className="border-b border-line bg-page/50">
-                        <td />
-                        <td colSpan={4} className="px-3 py-2">
-                          {row.payments.length === 0 ? (
-                            <p className="text-xs text-muted">
-                              No payments made yet.
-                            </p>
-                          ) : (
-                            <table className="w-full text-xs">
-                              <thead className="text-muted">
-                                <tr>
-                                  <th className="py-1 text-left font-semibold">Date</th>
-                                  <th className="py-1 text-left font-semibold">Mode</th>
-                                  <th className="py-1 text-left font-semibold">Document</th>
-                                  <th className="py-1 text-right font-semibold">Amount (₹)</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {row.payments.map((payment, paymentIndex) => (
-                                  <tr key={paymentIndex}>
-                                    <td className="py-1">{payment.date}</td>
-                                    <td className="py-1">{payment.method}</td>
-                                    <td className="py-1">
-                                      {payment.document_number || '-'}
-                                    </td>
-                                    <td className="py-1 text-right">
-                                      {payment.amount}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
+                {report.rows.map((row) => {
+                  const isOpen = expanded.has(row.party_name)
+                  return (
+                    <Fragment key={row.party_name}>
+                      <tr
+                        onClick={() => toggle(row.party_name)}
+                        className={`cursor-pointer border-b border-line hover:bg-page/60 ${
+                          isOpen ? 'bg-page/60' : ''
+                        }`}
+                      >
+                        <td className="px-3 py-2.5">
+                          <button
+                            type="button"
+                            aria-label={`${isOpen ? 'Hide' : 'Show'} payments of ${row.party_name}`}
+                            data-tooltip={isOpen ? 'Hide payments' : 'Show payments'}
+                            aria-expanded={isOpen}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              toggle(row.party_name)
+                            }}
+                            className="inline-flex size-6 items-center justify-center rounded text-muted hover:bg-page"
+                          >
+                            {isOpen ? (
+                              <ChevronDown size={14} />
+                            ) : (
+                              <ChevronRight size={14} />
+                            )}
+                          </button>
+                        </td>
+                        <td className="px-2 py-2.5 font-medium text-ink">
+                          {row.party_name}
+                          <span className="ml-2 text-xs font-normal text-muted">
+                            {row.payments.length}{' '}
+                            {row.payments.length === 1 ? 'payment' : 'payments'}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-ink">
+                          {fmtMoney(num(row.total))}
+                        </td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-ink">
+                          {fmtMoney(num(row.paid))}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <PaidBar total={num(row.total)} paid={num(row.paid)} />
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <PendingPill value={num(row.pending)} />
                         </td>
                       </tr>
-                    ) : null}
-                  </Fragment>
-                ))}
-                <tr className="bg-page font-semibold text-ink">
+                      {isOpen ? (
+                        <tr className="border-b border-line bg-page/40">
+                          <td />
+                          <td colSpan={5} className="px-2 py-3 pr-4">
+                            {row.payments.length === 0 ? (
+                              <p className="text-xs text-muted">
+                                No payments made yet.
+                              </p>
+                            ) : (
+                              <table className="w-full max-w-xl text-xs">
+                                <thead className="text-muted">
+                                  <tr>
+                                    <th className="py-1 text-left font-semibold">
+                                      Date
+                                    </th>
+                                    <th className="py-1 text-left font-semibold">
+                                      Mode
+                                    </th>
+                                    <th className="py-1 text-left font-semibold">
+                                      Document
+                                    </th>
+                                    <th className="py-1 text-right font-semibold">
+                                      Amount (₹)
+                                    </th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {row.payments.map((payment, paymentIndex) => (
+                                    <tr
+                                      key={paymentIndex}
+                                      className="border-t border-line"
+                                    >
+                                      <td className="py-1.5 text-ink">
+                                        {payment.date}
+                                      </td>
+                                      <td className="py-1.5 text-ink">
+                                        {payment.method}
+                                      </td>
+                                      <td className="py-1.5 text-muted">
+                                        {payment.document_number || '-'}
+                                      </td>
+                                      <td className="py-1.5 text-right tabular-nums text-ink">
+                                        {fmtMoney(num(payment.amount))}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-line bg-page text-sm font-semibold text-ink">
                   <td />
-                  <td className="px-3 py-2.5">Total</td>
-                  <td className="px-3 py-2.5 text-right">{report.totals.total}</td>
-                  <td className="px-3 py-2.5 text-right">{report.totals.paid}</td>
-                  <td className="px-3 py-2.5 text-right">
-                    {report.totals.pending}
+                  <td className="px-2 py-2.5">
+                    Total · {report.rows.length.toLocaleString('en-IN')}{' '}
+                    {report.rows.length === 1 ? 'party' : 'parties'}
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    {fmtMoney(num(report.totals.total))}
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    {fmtMoney(num(report.totals.paid))}
+                  </td>
+                  <td />
+                  <td className="px-4 py-2.5 text-right">
+                    <PendingPill value={num(report.totals.pending)} />
                   </td>
                 </tr>
-              </tbody>
+              </tfoot>
             </table>
           </div>
         </div>

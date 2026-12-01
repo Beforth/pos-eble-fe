@@ -265,6 +265,7 @@ const SETTINGS_GROUPS = [
   'online-advance',
   'billing-system',
   'sms',
+  'gst',
   'payment',
   'time-slots',
   'reasons-otp',

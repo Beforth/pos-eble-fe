@@ -24,7 +24,7 @@ import {
   RawMaterialDetailsModal,
   type RawMaterialDetails,
 } from '../../components/inventory/RawMaterialDetailsModal'
-import { RawMaterialModificationLogModal } from '../../components/inventory/RawMaterialModificationLogModal'
+import { ChangeLogModal } from '../../components/inventory/ChangeLogModal'
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal'
 import { SortableTh } from '../../components/common/SortableTh'
 import { PaginationControls } from '../../components/common/PaginationControls'
@@ -285,7 +285,10 @@ export default function RawMaterials() {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [details, setDetails] = useState<RawMaterialDetails | null>(null)
-  const [logMaterialName, setLogMaterialName] = useState<string | null>(null)
+  const [logRecord, setLogRecord] = useState<{
+    id: string
+    name: string
+  } | null>(null)
   const [pendingDelete, setPendingDelete] = useState(false)
   const [pageSize, setPageSize] = useState(25)
   const quickAdd = useInventoryQuickAdd({
@@ -850,7 +853,7 @@ export default function RawMaterials() {
                         <RowActionButton
                           boxed
                           label="View Log"
-                          onClick={() => setLogMaterialName(row.name)}
+                          onClick={() => setLogRecord({ id: row.id, name: row.name })}
                         >
                           <ClipboardEyeIcon />
                         </RowActionButton>
@@ -878,10 +881,10 @@ export default function RawMaterials() {
         details={details}
         onClose={() => setDetails(null)}
       />
-      <RawMaterialModificationLogModal
-        open={Boolean(logMaterialName)}
-        materialName={logMaterialName}
-        onClose={() => setLogMaterialName(null)}
+      <ChangeLogModal
+        kind="raw-materials"
+        record={logRecord}
+        onClose={() => setLogRecord(null)}
       />
       <ConfirmDeleteModal
         open={pendingDelete}

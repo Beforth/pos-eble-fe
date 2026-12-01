@@ -156,7 +156,7 @@ import InvoiceTemplateFullscreen from './pages/inventory/InvoiceTemplateFullscre
 import FinanceDashboard from './pages/finance/FinanceDashboard'
 import FinanceTransactions from './pages/finance/FinanceTransactions'
 import FinanceExpenses from './pages/finance/FinanceExpenses'
-import FinanceMarketplace from './pages/finance/FinanceMarketplace'
+// import FinanceMarketplace from './pages/finance/FinanceMarketplace' // Finance Marketplace hidden for now
 import MarketingAutomation from './pages/MarketingAutomation'
 import DayEndSummary from './pages/reports/DayEndSummary'
 import OtherReportsPage from './pages/reports/OtherReports'
@@ -361,6 +361,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          {/* Finance Marketplace is hidden for now; restore with its import above and the sidebar item.
           <Route
             path="/finance/marketplace"
             element={
@@ -369,6 +370,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          */}
           <Route
             path="/reports/day-end-summary"
             element={
@@ -542,6 +544,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <LiveOrders />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/live-orders/summary"
+            element={
+              <ProtectedRoute>
+                <LiveOrders view="summary" />
               </ProtectedRoute>
             }
           />
@@ -2934,6 +2944,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AddExpense />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/management/accounting/expense-withdrawal/add-withdrawal"
+            element={
+              <ProtectedRoute>
+                <AddExpense kind="withdrawal" />
               </ProtectedRoute>
             }
           />

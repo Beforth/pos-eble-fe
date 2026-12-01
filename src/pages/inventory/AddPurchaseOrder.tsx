@@ -44,6 +44,7 @@ import {
   updatePurchaseOrderApi,
   type RawMaterial,
   type Supplier,
+  type OtherDetails,
 } from '../../services/inventoryService'
 import { downloadCsv } from '../../utils/downloadFile'
 
@@ -109,6 +110,7 @@ export default function AddPurchaseOrder() {
   const [error, setError] = useState('')
   const [noteLineId, setNoteLineId] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [otherDetails, setOtherDetails] = useState<OtherDetails>({})
   const [saving, setSaving] = useState(false)
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([])
@@ -203,6 +205,7 @@ export default function AddPurchaseOrder() {
     if (!id || !encryptedOutletId) return
     getPurchaseOrderApi(encryptedOutletId, id)
       .then((row) => {
+        setOtherDetails(row.other_details ?? {})
         setOrderFrom(row.source_type === 'supplier' ? 'supplier' : 'restaurant')
         setSupplier(row.supplier_name ?? '')
         setRestaurant(row.restaurant_name ?? '')
@@ -332,6 +335,7 @@ export default function AddPurchaseOrder() {
         delivery_time: deliveryTime || null,
         po_number: poNumber,
         recipient_can_edit: recipientCanEdit,
+        other_details: otherDetails,
         subtotal: String(totals.subTotal),
         delivery_charges: String(deliveryCharges),
         grand_total: String(totals.grand),
@@ -804,6 +808,8 @@ export default function AddPurchaseOrder() {
       ) : null}
 
       <OtherDetailsDrawer
+        value={otherDetails}
+        onChange={setOtherDetails}
         open={detailsOpen}
         onClose={() => setDetailsOpen(false)}
         variant="sales"

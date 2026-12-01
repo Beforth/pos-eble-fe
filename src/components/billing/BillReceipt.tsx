@@ -1,5 +1,5 @@
 import { usePrintLogoUrl } from '../../services/usePrintLogo'
-import { type CSSProperties } from 'react'
+import { type CSSProperties, useEffect } from 'react'
 import { Printer, X } from 'lucide-react'
 import { brand } from '../../theme/brand'
 import type { TaxBreakdownLine } from '../../utils/taxEngine'
@@ -64,9 +64,13 @@ interface BillReceiptProps {
   items?: ReceiptItem[]
   charges?: ReceiptCharges
   paymentMode?: string
+  /** Bill was marked "It's Paid" — prints a PAID stamp above the payment line. */
+  paid?: boolean
   footerThanks?: string
   /** Prints the bill as CANCELLED, with the reason the cashier gave. */
   cancelled?: { reason?: string }
+  /** When true, triggers print immediately and closes after printing. */
+  autoPrint?: boolean
   onClose?: () => void
 }
 
@@ -95,17 +99,40 @@ function money(n: number): string {
 }
 
 const printCss = `
+  .direct-print-container {
+    position: fixed;
+    left: -9999px;
+    top: 0;
+    width: 302px;
+    height: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: -9999;
+  }
   @media print {
+    .direct-print-container {
+      position: static !important;
+      left: auto !important;
+      top: auto !important;
+      width: 100% !important;
+      height: auto !important;
+      opacity: 1 !important;
+      overflow: visible !important;
+      pointer-events: auto !important;
+      z-index: auto !important;
+    }
     @page { size: 80mm auto; margin: 0; }
     html, body { width: 80mm; margin: 0; padding: 0; }
-    body * { visibility: hidden; }
-    #bill-receipt, #bill-receipt * { visibility: visible; }
+    body * { visibility: hidden !important; }
+    #bill-receipt, #bill-receipt * { visibility: visible !important; }
     #bill-receipt {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 72mm;
-      margin: 0 4mm;
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 72mm !important;
+      margin: 0 4mm !important;
+      box-shadow: none !important;
     }
     .no-print { display: none !important; }
   }
@@ -117,14 +144,27 @@ export function BillReceipt({
   items,
   charges,
   paymentMode = 'UPI',
+  paid = false,
   footerThanks = 'Thank you, visit again!',
   cancelled,
+  autoPrint = false,
   onClose,
 }: BillReceiptProps) {
   const s = { ...shopDefaults, ...shop }
   const logoUrl = usePrintLogoUrl()
   const m = meta ?? {}
   const c = { cgstPct: 0, sgstPct: 0, roundOff: 0, ...charges }
+
+  useEffect(() => {
+    if (!autoPrint) return
+    const timer = window.setTimeout(() => window.print(), 80)
+    const handleAfterPrint = () => onClose?.()
+    window.addEventListener('afterprint', handleAfterPrint)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('afterprint', handleAfterPrint)
+    }
+  }, [autoPrint, onClose])
 
   const itemCount = (items ?? []).reduce((sum, it) => sum + num(it.qty), 0)
   const rawSubTotal = (items ?? []).reduce(
@@ -174,19 +214,24 @@ export function BillReceipt({
     containerCharge
 
   return (
-    <div style={outerStyle}>
+    <div
+      className={autoPrint ? 'direct-print-container' : undefined}
+      style={autoPrint ? undefined : outerStyle}
+    >
       <style>{printCss}</style>
 
-      <button
-        type="button"
-        onClick={onClose}
-        className="no-print"
-        style={closeButtonStyle}
-        aria-label="Close bill preview"
-        data-tooltip="Close bill preview"
-      >
-        <X size={16} />
-      </button>
+      {!autoPrint && (
+        <button
+          type="button"
+          onClick={onClose}
+          className="no-print"
+          style={closeButtonStyle}
+          aria-label="Close bill preview"
+          data-tooltip="Close bill preview"
+        >
+          <X size={16} />
+        </button>
+      )}
 
       <div id="bill-receipt" style={receiptStyle}>
         <div style={headerStyle}>
@@ -359,6 +404,8 @@ export function BillReceipt({
           ) : null}
         </div>
 
+        {paid && !cancelled ? <div style={paidStampStyle}>PAID</div> : null}
+
         <div style={paymentModeStyle}>
           Paid via <span style={paymentTagStyle}>{paymentMode}</span>
         </div>
@@ -372,15 +419,17 @@ export function BillReceipt({
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => window.print()}
-        className="no-print"
-        style={printButtonStyle}
-      >
-        <Printer size={15} />
-        Print Bill
-      </button>
+      {!autoPrint && (
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="no-print"
+          style={printButtonStyle}
+        >
+          <Printer size={15} />
+          Print Bill
+        </button>
+      )}
     </div>
   )
 }
@@ -568,6 +617,20 @@ const grandTotalStyle: CSSProperties = {
 const paymentModeStyle: CSSProperties = {
   marginTop: 3,
   fontSize: 12,
+  textAlign: 'center',
+}
+
+const paidStampStyle: CSSProperties = {
+  margin: '5px auto 0',
+  width: 'fit-content',
+  padding: '1px 0',
+  fontSize: 14,
+  fontWeight: 900,
+  color: '#000',
+  // Thermal/PDF renderers often ignore weight alone; a thin stroke makes the
+  // glyphs print truly bold.
+  WebkitTextStroke: '0.6px #000',
+  letterSpacing: 4,
   textAlign: 'center',
 }
 

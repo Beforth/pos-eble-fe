@@ -294,6 +294,7 @@ function PurchaseListPage({
   })
   const [rows, setRows] = useState<ListRow[]>([])
   const [loading, setLoading] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [scanOpen, setScanOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<ListRow | null>(null)
@@ -372,7 +373,7 @@ function PurchaseListPage({
     return () => {
       cancelled = true
     }
-  }, [encryptedOutletId, kind, applied])
+  }, [encryptedOutletId, kind, applied, reloadKey])
 
   const stats = useMemo(() => {
     let total = 0
@@ -741,8 +742,10 @@ function PurchaseListPage({
       <ScanPurchaseModal
         open={scanOpen}
         onClose={() => setScanOpen(false)}
+        outletId={encryptedOutletId ?? ''}
         onSave={() => {
           showToast('Purchase added')
+          setReloadKey((key) => key + 1)
         }}
       />
       {showSettings ? (
@@ -751,9 +754,6 @@ function PurchaseListPage({
           onClose={() => setSettingsOpen(false)}
           title={settingsTitle}
           approvalExtra={settingsApprovalExtra}
-          onSave={() => {
-            showToast('Settings saved')
-          }}
         />
       ) : null}
       <ConfirmDeleteModal

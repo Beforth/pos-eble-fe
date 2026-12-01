@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ExternalLink, X } from 'lucide-react'
 import { PrimaryButton } from '../menu/MenuActionButtons'
+import { useInventorySettings } from '../../utils/useInventorySettings'
 
 interface TransferSettingsDrawerProps {
   open: boolean
   onClose: () => void
-  onSave?: () => void
 }
 
 type RoundingMode = 'normal' | 'none' | 'up' | 'down'
@@ -14,11 +14,19 @@ type RoundingMode = 'normal' | 'none' | 'up' | 'down'
 export function TransferSettingsDrawer({
   open,
   onClose,
-  onSave,
 }: TransferSettingsDrawerProps) {
   const [rounding, setRounding] = useState<RoundingMode>('none')
   const [cessTax, setCessTax] = useState<'yes' | 'no'>('no')
   const [avgPurchasePrice, setAvgPurchasePrice] = useState<'yes' | 'no'>('no')
+  const { settings, save } = useInventorySettings(open)
+
+  useEffect(() => {
+    const stored = settings?.preferences.transfer
+    if (!stored) return
+    setRounding(stored.rounding as RoundingMode)
+    setCessTax(stored.show_cess_tax ? 'yes' : 'no')
+    setAvgPurchasePrice(stored.use_avg_purchase_price ? 'yes' : 'no')
+  }, [settings])
 
   useEffect(() => {
     if (!open) return
@@ -34,9 +42,17 @@ export function TransferSettingsDrawer({
     }
   }, [open, onClose])
 
-  function handleSave() {
-    onSave?.()
-    onClose()
+  async function handleSave() {
+    const saved = await save({
+      preferences: {
+        transfer: {
+          rounding,
+          show_cess_tax: cessTax === 'yes',
+          use_avg_purchase_price: avgPurchasePrice === 'yes',
+        },
+      },
+    })
+    if (saved) onClose()
   }
 
   function RadioGroup({
@@ -191,7 +207,7 @@ export function TransferSettingsDrawer({
             >
               Cancel
             </button>
-            <PrimaryButton onClick={handleSave}>Save</PrimaryButton>
+            <PrimaryButton disabled={!settings} onClick={() => void handleSave()}>Save</PrimaryButton>
           </div>
         </div>
       </aside>

@@ -1142,11 +1142,6 @@ export default function AddSalesReturn() {
         open={purchaseReturnOpen}
         title="Purchase Return"
         onClose={() => setPurchaseReturnOpen(false)}
-        onSelect={(poNumber) => {
-          setCreditNoteNo(poNumber)
-          setPurchaseReturnOpen(false)
-          showToast(`Selected ${poNumber}`)
-        }}
       />
       <SelectRecordAlert
         open={selectItemAlertOpen}

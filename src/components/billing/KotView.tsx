@@ -303,6 +303,7 @@ export function KotView({
 
       {printTicket && (
         <KOTPrintTemplate
+          autoPrint
           ticket={printTicket}
           onClose={() => setPrintTicket(null)}
         />

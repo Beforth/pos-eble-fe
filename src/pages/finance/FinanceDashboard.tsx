@@ -33,21 +33,55 @@ import {
   CartesianGrid,
 } from 'recharts'
 import { FinancePageShell } from '../../components/layout/FinancePageShell'
+import { useAuth } from '../../auth/AuthContext'
+import { useFinanceQuery } from '../../hooks/useFinanceQuery'
 import {
-  CASH_SUMMARY,
-  CASH_WEEKLY,
-  DEDUCTIONS,
-  FINANCE_KPIS,
-  MONTH_TRENDS,
-  ONLINE_RECON,
-  PAYMENT_DISTRIBUTION,
-  TREND_SERIES,
-} from '../../mocks/financeData'
+  getFinanceCashApi,
+  getFinanceOnlineReconApi,
+  getFinanceSummaryApi,
+  getFinanceTrendsApi,
+  presetRange,
+  type FinanceKpi,
+  type FinanceSummary,
+} from '../../services/financeService'
 import { formatINR, formatNumber } from '../../utils/format'
 
 type FinanceTab = 'card-upi' | 'cash' | 'online-recon'
 
 const DATE_OPTIONS = ['Today', 'Yesterday', 'Last 7 Days', 'This Month']
+
+const TREND_SERIES = [
+  { key: 'Cash', color: 'var(--color-success)' },
+  { key: 'Online', color: 'var(--color-accent)' },
+  { key: 'Other', color: 'var(--color-muted)' },
+  { key: 'Card', color: 'var(--color-deep)' },
+  { key: 'UPI', color: 'var(--color-primary)' },
+  { key: 'Wallet', color: 'var(--color-danger)' },
+  { key: 'Due', color: 'var(--color-secondary)' },
+] as const
+
+const SLICE_COLORS: Record<string, string> = {
+  cash: 'var(--color-success)',
+  online: 'var(--color-accent)',
+  other: 'var(--color-muted)',
+  card: 'var(--color-deep)',
+  upi: 'var(--color-primary)',
+  wallet: 'var(--color-danger)',
+  due: 'var(--color-secondary)',
+}
+
+/** Shown (as dashes) while the first answer is on its way. */
+const PLACEHOLDER_KPIS: FinanceKpi[] = [
+  { id: 'total', label: 'Total', tone: 'total', amount: null, bills: null },
+  { id: 'card-upi', label: 'Card/UPI', tone: 'card', amount: null, bills: null },
+  { id: 'wallets', label: 'Wallets', tone: 'wallet', amount: null, bills: null },
+  { id: 'cash', label: 'Cash', tone: 'cash', amount: null, bills: null },
+  { id: 'online', label: 'Online', tone: 'online', amount: null, bills: null },
+  { id: 'due', label: 'Due', tone: 'due', amount: null, bills: null },
+  { id: 'others', label: 'Others', tone: 'other', amount: null, bills: null },
+]
+
+const NO_DEDUCTIONS: FinanceSummary['deductions'] = { charges: 0, tax: 0, discount: 0, tips: 0 }
 
 const KPI_ICONS: Record<string, ReactNode> = {
   total: <FileText size={18} />,
@@ -199,13 +233,54 @@ function UnlockCard({
 }
 
 export default function FinanceDashboard() {
-  const [range, setRange] = useState('Yesterday')
+  const { encryptedOutletId } = useAuth()
+  const [range, setRange] = useState('Today')
   const [trendRange, setTrendRange] = useState('Last 6 Months')
-  const [cardDate, setCardDate] = useState('Yesterday')
+  const [cardDate, setCardDate] = useState('Today')
   const [digitalDate, setDigitalDate] = useState('Today')
-  const [cashDate, setCashDate] = useState('Yesterday')
-  const [reconDate, setReconDate] = useState('Yesterday')
+  const [cashDate, setCashDate] = useState('Today')
+  const [reconDate, setReconDate] = useState('Today')
   const [activeTab, setActiveTab] = useState<FinanceTab>('card-upi')
+
+  // Real numbers from the Finance API. The cash and online tabs load when opened.
+  const summaryRange = presetRange(range)
+  const cashRange = presetRange(cashDate)
+  const reconRange = presetRange(reconDate)
+  const trendMonths = trendRange === 'Last 6 Months' ? 6 : 12
+  const summaryQ = useFinanceQuery(
+    encryptedOutletId ? () => getFinanceSummaryApi(encryptedOutletId, summaryRange) : null,
+    JSON.stringify([encryptedOutletId, summaryRange]),
+  )
+  const trendsQ = useFinanceQuery(
+    encryptedOutletId ? () => getFinanceTrendsApi(encryptedOutletId, trendMonths) : null,
+    JSON.stringify([encryptedOutletId, trendMonths]),
+  )
+  const cashQ = useFinanceQuery(
+    encryptedOutletId && activeTab === 'cash' ? () => getFinanceCashApi(encryptedOutletId, cashRange) : null,
+    JSON.stringify([encryptedOutletId, cashRange]),
+  )
+  const reconQ = useFinanceQuery(
+    encryptedOutletId && activeTab === 'online-recon'
+      ? () => getFinanceOnlineReconApi(encryptedOutletId, reconRange)
+      : null,
+    JSON.stringify([encryptedOutletId, reconRange]),
+  )
+  const kpis = summaryQ.data?.kpis ?? PLACEHOLDER_KPIS
+  const distribution = (summaryQ.data?.distribution ?? []).map((slice) => ({
+    ...slice,
+    color: SLICE_COLORS[slice.key] ?? 'var(--color-muted)',
+  }))
+  const deductions = summaryQ.data?.deductions ?? NO_DEDUCTIONS
+  const cash = cashQ.data
+  const loadError = summaryQ.error ?? trendsQ.error ?? null
+
+  function refreshAll() {
+    summaryQ.reload()
+    trendsQ.reload()
+    cashQ.reload()
+    reconQ.reload()
+    showToast('Refreshing...')
+  }
 
 
   return (
@@ -224,7 +299,7 @@ export default function FinanceDashboard() {
             type="button"
             aria-label="Refresh"
             data-tooltip="Refresh"
-            onClick={() => showToast('Data refreshed')}
+            onClick={refreshAll}
             className="inline-flex size-9 items-center justify-center rounded-md border border-line bg-card text-ink hover:bg-page"
           >
             <RefreshCw size={15} />
@@ -233,8 +308,21 @@ export default function FinanceDashboard() {
         </div>
       </div>
 
+      {loadError ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={refreshAll}
+            className="inline-flex h-8 items-center rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
+
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {FINANCE_KPIS.map((kpi) => (
+        {kpis.map((kpi) => (
           <div
             key={kpi.id}
             className="rounded-xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
@@ -248,11 +336,11 @@ export default function FinanceDashboard() {
               <InfoTip text={`${kpi.label} collection for selected period`} />
             </div>
             <p className="text-xs font-medium text-muted">{kpi.label}</p>
-            {kpi.value == null ? (
+            {kpi.amount == null ? (
               <p className="mt-1 text-2xl font-bold text-muted">—</p>
             ) : (
               <p className="mt-1 flex flex-wrap items-baseline gap-1.5 text-2xl font-bold text-ink">
-                {formatNumber(kpi.value)}
+                {formatNumber(kpi.amount)}
                 <ArrowUpRight size={16} className="text-success" />
                 {kpi.bills != null ? (
                   <span className="text-xs font-medium text-muted">
@@ -271,17 +359,22 @@ export default function FinanceDashboard() {
             Payment Distribution
           </h2>
           <div className="h-[260px]">
+            {distribution.length === 0 ? (
+              <p className="flex h-full items-center justify-center text-sm text-muted">
+                {summaryQ.loading ? 'Loading...' : 'No payments in this period.'}
+              </p>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  data={PAYMENT_DISTRIBUTION}
+                  data={distribution}
                   dataKey="value"
                   nameKey="name"
                   innerRadius={60}
                   outerRadius={90}
                   paddingAngle={2}
                 >
-                  {PAYMENT_DISTRIBUTION.map((slice) => (
+                  {distribution.map((slice) => (
                     <Cell key={slice.name} fill={slice.color} />
                   ))}
                 </Pie>
@@ -299,9 +392,10 @@ export default function FinanceDashboard() {
                 <Legend />
               </PieChart>
             </ResponsiveContainer>
+            )}
           </div>
           <div className="mt-2 space-y-1 text-xs text-muted">
-            {PAYMENT_DISTRIBUTION.map((slice) => (
+            {distribution.map((slice) => (
               <div key={slice.name} className="flex justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5">
                   <span
@@ -335,11 +429,7 @@ export default function FinanceDashboard() {
           <div className="h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
-                data={
-                  trendRange === 'Last 6 Months'
-                    ? MONTH_TRENDS.slice(-6)
-                    : MONTH_TRENDS
-                }
+                data={trendsQ.data ?? []}
                 margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
               >
                 <CartesianGrid
@@ -410,10 +500,10 @@ export default function FinanceDashboard() {
         <h2 className="mb-3 text-sm font-bold text-ink">Deductions & Tips</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: 'Charges', value: DEDUCTIONS.charges },
-            { label: 'Tax', value: DEDUCTIONS.tax },
-            { label: 'Discount', value: DEDUCTIONS.discount },
-            { label: 'Tips', value: DEDUCTIONS.tips },
+            { label: 'Charges', value: deductions.charges },
+            { label: 'Tax', value: deductions.tax },
+            { label: 'Discount', value: deductions.discount },
+            { label: 'Tips', value: deductions.tips },
           ].map((item) => (
             <div
               key={item.label}
@@ -554,30 +644,42 @@ export default function FinanceDashboard() {
               </div>
               <DateSelect value={cashDate} onChange={setCashDate} />
             </div>
+            {cashQ.error ? (
+              <p className="mb-3 text-sm text-ink">
+                {cashQ.error}{' '}
+                <button type="button" onClick={cashQ.reload} className="font-medium text-primary hover:underline">
+                  Try again
+                </button>
+              </p>
+            ) : null}
 
             <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <CashStatCard
                 title="Opening Balance"
-                value={CASH_SUMMARY.opening}
-                meta={`As of ${CASH_SUMMARY.asOf}`}
+                value={cash?.openingCash ?? null}
+                meta="Not recorded yet"
                 tone="blue"
               />
               <CashStatCard
                 title="Total Bills"
-                value={CASH_SUMMARY.totalBills}
-                meta={`${CASH_SUMMARY.billCount} Transactions`}
+                value={cash?.cashBills.amount ?? null}
+                meta={cash ? `${cash.cashBills.count} Transactions` : 'Loading...'}
                 tone="blue"
               />
               <CashStatCard
                 title="Closing Balance"
-                value={CASH_SUMMARY.closing}
-                meta={`As of ${CASH_SUMMARY.asOf}`}
+                value={cash?.closingCash ?? null}
+                meta="Not recorded yet"
                 tone="green"
               />
               <CashStatCard
-                title="Missing Amount"
-                value={CASH_SUMMARY.missing}
-                meta={`Opening + Bills - Closing (${CASH_SUMMARY.asOf})`}
+                title="Net Cash In Hand"
+                value={cash?.netCash ?? null}
+                meta={
+                  cash
+                    ? `Bills - expenses (Rs. ${formatNumber(cash.cashExpenses)}) - withdrawals (Rs. ${formatNumber(cash.withdrawals)}) as of ${cash.asOf}`
+                    : 'Loading...'
+                }
                 tone="danger"
                 warn
               />
@@ -588,7 +690,7 @@ export default function FinanceDashboard() {
             </h3>
             <div className="h-[260px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={CASH_WEEKLY}>
+                <BarChart data={cash?.weekly ?? []}>
                   <CartesianGrid
                     strokeDasharray="3 3"
                     stroke="var(--color-line)"
@@ -639,40 +741,38 @@ export default function FinanceDashboard() {
           </div>
 
           <div className="space-y-3">
-            {ONLINE_RECON.map((platform) => (
-              <div
-                key={platform.id}
-                className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-page/40 px-4 py-3"
-              >
-                <div className="min-w-[110px]">
-                  <p className="text-sm font-bold text-ink">{platform.name}</p>
-                  <p className="text-xs text-muted">
-                    {platform.outlets} Outlets
+            {reconQ.error ? (
+              <p className="text-sm text-ink">
+                {reconQ.error}{' '}
+                <button type="button" onClick={reconQ.reload} className="font-medium text-primary hover:underline">
+                  Try again
+                </button>
+              </p>
+            ) : reconQ.loading && !reconQ.data ? (
+              <p className="text-sm text-muted">Loading...</p>
+            ) : (reconQ.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted">No Zomato or Swiggy orders in this period.</p>
+            ) : (
+              (reconQ.data ?? []).map((platform) => (
+                <div
+                  key={platform.id}
+                  className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-page/40 px-4 py-3"
+                >
+                  <div className="min-w-[110px]">
+                    <p className="text-sm font-bold text-ink">{platform.name}</p>
+                    <p className="text-xs text-muted">{platform.outlets} Outlets</p>
+                  </div>
+                  <p className="text-sm text-ink">
+                    Total Orders: <span className="font-semibold">{platform.orders}</span>
+                  </p>
+                  <p className="text-sm font-semibold text-ink">{formatINR(platform.amount)}</p>
+                  <p className="min-w-0 flex-1 text-xs text-muted">
+                    Accepted orders and their value. Platform payouts and settlement details are not
+                    connected yet.
                   </p>
                 </div>
-                <p className="text-sm text-ink">
-                  Total Orders:{' '}
-                  <span className="font-semibold">{platform.orders}</span>
-                </p>
-                <p className="blur-[5px] select-none text-sm font-semibold text-ink">
-                  {formatINR(platform.amount)}
-                </p>
-                <div className="flex min-w-0 flex-1 items-start gap-2 text-xs text-primary">
-                  <Lock size={14} className="mt-0.5 shrink-0" />
-                  <span>
-                    Advanced Insights Are Locked! Turn on online order
-                    reconciliation to unlock platform-level settlement details.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => showToast('Interest recorded')}
-                  className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-white hover:bg-primary-hover"
-                >
-                  I&apos;m Interested
-                </button>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
       ) : null}
@@ -718,7 +818,7 @@ function CashStatCard({
   warn,
 }: {
   title: string
-  value: number
+  value: number | null
   meta: string
   tone: 'blue' | 'green' | 'danger'
   warn?: boolean
@@ -742,7 +842,7 @@ function CashStatCard({
       </div>
       <p className="text-xs font-medium text-muted">{title}</p>
       <p className="mt-1 text-lg font-bold text-ink">
-        Rs. {formatNumber(value)}
+        {value == null ? '—' : `Rs. ${formatNumber(value)}`}
       </p>
       <p className="mt-1 text-[11px] text-muted">{meta}</p>
     </div>

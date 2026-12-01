@@ -24,9 +24,10 @@ export function formatNumber(value: number): string {
   )
 }
 
-/** `5` -> `5 Mins ago` */
+/** `0` -> `just now`, `5` -> `5 mins ago` */
 export function formatMinutesAgo(mins: number): string {
-  if (mins < 60) return `${mins} Mins ago`
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min${mins > 1 ? 's' : ''} ago`
   const hours = Math.floor(mins / 60)
   return `${hours} hour${hours > 1 ? 's' : ''} ago`
 }

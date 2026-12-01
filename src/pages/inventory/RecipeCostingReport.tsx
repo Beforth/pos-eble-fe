@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { showToast } from '../../utils/toast'
 import { downloadCsv } from '../../utils/exportCsv'
-import { Calculator, ChevronDown, FileText } from 'lucide-react'
+import { Calculator, ChevronDown, Download, X } from 'lucide-react'
 import { InventoryPageShell } from '../../components/layout/InventoryPageShell'
 import { SearchableSelect } from '../../components/inventory/SearchableSelect'
 import { RecipeCostingCalculationDrawer } from '../../components/inventory/RecipeCostingCalculationDrawer'
-import { OutlineButton } from '../../components/menu/MenuActionButtons'
 import { useAuth } from '../../auth/AuthContext'
 import { ApiError } from '../../services/apiClient'
 import {
@@ -42,6 +41,11 @@ const RECIPE_HEADERS = [
   'Margin (%)',
   'Calculation',
 ]
+
+const marginNum = (value: string) => {
+  const n = parseFloat(value)
+  return Number.isFinite(n) ? n : 0
+}
 
 function exportRows(rows: RecipeRow[], suffix: 'page' | 'all') {
   downloadCsv(
@@ -84,11 +88,11 @@ function ExportMenu({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
+        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover"
       >
-        <FileText size={15} className="text-muted" />
+        <Download size={15} />
         Export
-        <ChevronDown size={14} className="text-muted" />
+        <ChevronDown size={14} />
       </button>
       {open ? (
         <ul className="absolute right-0 z-40 mt-1.5 min-w-[180px] overflow-hidden rounded-md border border-line bg-card py-1 shadow-lg">
@@ -175,22 +179,30 @@ export default function RecipeCostingReport() {
 
   return (
     <InventoryPageShell activeItem="other-reports">
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-ink">Recipe Costing Report</h1>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-ink">Recipe Costing Report</h1>
+          <p className="mt-0.5 text-sm text-muted">
+            Costed from{' '}
+            <span className="font-medium text-ink">
+              {applied.calculateFrom.toLowerCase()}
+            </span>
+            {applied.menuName === 'All' ? '' : ` · ${applied.menuName}`}
+          </p>
+        </div>
         <ExportMenu
           onExportPage={() => exportRows(rows, 'page')}
           onExportAll={() => exportRows(rows, 'all')}
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-card p-2">
         <div className="min-w-[200px] flex-1">
           <SearchableSelect
-            label="Menu Name"
+            label=""
             value={menuName}
             options={['All', ...menuNames]}
-            placeholder="All"
+            placeholder="All menus"
             searchPlaceholder="Search"
             includePlaceholderOption={false}
             onChange={setMenuName}
@@ -198,7 +210,7 @@ export default function RecipeCostingReport() {
         </div>
         <div className="min-w-[260px] flex-[1.4]">
           <SearchableSelect
-            label="Calculate from"
+            label=""
             value={calculateFrom}
             options={CALCULATE_FROM_OPTIONS}
             placeholder="Latest average purchase price"
@@ -207,15 +219,15 @@ export default function RecipeCostingReport() {
             onChange={setCalculateFrom}
           />
         </div>
-        <OutlineButton
-          onClick={() => {
-            setApplied({ menuName, calculateFrom })
-          }}
+        <button
+          type="button"
+          onClick={() => setApplied({ menuName, calculateFrom })}
+          className="h-9 rounded-md bg-ink px-4 text-sm font-medium text-card hover:opacity-90"
         >
-          Search
-        </OutlineButton>
-        <OutlineButton
-          variant="gray"
+          Apply
+        </button>
+        <button
+          type="button"
           onClick={() => {
             setMenuName('All')
             setCalculateFrom('Latest average purchase price')
@@ -224,74 +236,91 @@ export default function RecipeCostingReport() {
               calculateFrom: 'Latest average purchase price',
             })
           }}
+          className="inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-sm font-medium text-muted hover:bg-page hover:text-ink"
         >
-          Clear Filter
-        </OutlineButton>
+          <X size={14} />
+          Reset
+        </button>
       </div>
 
-      <p className="mb-3 text-xs text-muted">
-        Applied: menu={applied.menuName} · calculateFrom={applied.calculateFrom}
-      </p>
-
-      <div className="overflow-hidden rounded-xl border border-line bg-card">
+      <div className="overflow-hidden rounded-lg border border-line bg-card">
         <div className="overflow-x-auto">
-          <table className="min-w-[760px] w-full text-left text-sm">
-            <thead className="border-b border-line text-xs font-semibold text-ink">
-              <tr>
-                <th className="bg-page px-3 py-2.5">Menu Name</th>
-                <th className="bg-secondary/40 px-3 py-2.5">
-                  Recipe Costing (₹)
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-line bg-page text-xs uppercase tracking-wide text-muted">
+                <th className="px-4 py-2.5 font-semibold">Menu Name</th>
+                <th className="px-3 py-2.5 text-right font-semibold">
+                  Recipe Cost (₹)
                 </th>
-                <th className="bg-emerald-100 px-3 py-2.5">Selling Price (₹)</th>
-                <th className="bg-slate-200 px-3 py-2.5">Margin (%)</th>
-                <th className="bg-sky-100 px-3 py-2.5">Calculation</th>
+                <th className="px-3 py-2.5 text-right font-semibold">
+                  Selling Price (₹)
+                </th>
+                <th className="px-3 py-2.5 text-right font-semibold">Margin</th>
+                <th className="px-4 py-2.5 text-right font-semibold">
+                  Calculation
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-3 py-12 text-center text-sm text-muted">
+                  <td
+                    colSpan={5}
+                    className="px-3 py-14 text-center text-sm text-muted"
+                  >
                     {loading ? 'Loading recipes…' : 'No recipes found'}
                   </td>
                 </tr>
               ) : null}
-              {rows.map((row, index) => (
-                <tr
-                  key={row.id}
-                  className={`border-b border-line last:border-b-0 ${
-                    index % 2 === 1 ? 'bg-page/50' : 'bg-card'
-                  } ${
-                    selectedRow?.id === row.id ? 'bg-primary/5' : ''
-                  }`}
-                >
-                  <td className="px-3 py-2.5 text-ink">{row.menuName}</td>
-                  <td className="px-3 py-2.5 text-ink">{row.recipeCosting}</td>
-                  <td className="px-3 py-2.5 text-ink">{row.sellingPrice}</td>
-                  <td className="px-3 py-2.5 text-ink">{row.margin}</td>
-                  <td className="px-3 py-2.5">
-                    <button
-                      type="button"
-                      aria-label={`Calculate ${row.menuName}`}
-                      data-tooltip={`Calculate ${row.menuName}`}
-                      onClick={() => setSelectedRow(row)}
-                      className={`inline-flex size-8 items-center justify-center rounded-md border bg-card hover:bg-primary/5 ${
-                        selectedRow?.id === row.id
-                          ? 'border-primary text-primary'
-                          : 'border-line text-primary'
-                      }`}
-                    >
-                      <Calculator size={15} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {rows.map((row) => {
+                const negative = marginNum(row.margin) < 0
+                return (
+                  <tr
+                    key={row.id}
+                    className={`border-b border-line last:border-b-0 hover:bg-page/60 ${
+                      selectedRow?.id === row.id ? 'bg-primary/5' : ''
+                    }`}
+                  >
+                    <td className="px-4 py-2.5 font-medium text-ink">
+                      {row.menuName}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink">
+                      {row.recipeCosting}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink">
+                      {row.sellingPrice}
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <span
+                        className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                          negative
+                            ? 'bg-danger/10 text-danger'
+                            : 'bg-success/10 text-success'
+                        }`}
+                      >
+                        {row.margin}%
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRow(row)}
+                        aria-label={`Calculate ${row.menuName}`}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-card px-2.5 text-xs font-medium text-primary hover:bg-primary/5"
+                      >
+                        <Calculator size={14} />
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
-        <div className="border-t border-line px-4 py-3">
-          <p className="text-sm text-muted">
-            Showing 1 to {rows.length} of {rows.length} records
-          </p>
+        <div className="border-t border-line bg-page px-4 py-2.5 text-sm text-muted">
+          {rows.length.toLocaleString('en-IN')}{' '}
+          {rows.length === 1 ? 'recipe' : 'recipes'}
         </div>
       </div>
 

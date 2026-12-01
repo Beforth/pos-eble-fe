@@ -1,5 +1,4 @@
 import type { LeakageData } from '../../types'
-import { formatINR } from '../../utils/format'
 import { Card } from '../common/Card'
 import { DatePickerPill, type DateRangeOption } from '../common/DatePickerPill'
 
@@ -73,10 +72,7 @@ export function LeakagePanel({
           <div className="grid grid-cols-3 gap-2">
             <MetricCell label="Modified" value={data.bills.modified} />
             <MetricCell label="Re-printed" value={data.bills.reprinted} />
-            <MetricCell
-              label="Waived off"
-              value={formatINR(data.bills.waivedOff)}
-            />
+            <MetricCell label="Waived off" value={data.bills.waivedOff} />
           </div>
         </div>
       </div>

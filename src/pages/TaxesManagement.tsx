@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, ClipboardList, Pencil, Plus } from 'lucide-react'
+import { ChevronDown, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ConfirmDialog } from '../components/common/ConfirmDialog'
+import { deleteTaxApi, updateTaxApi } from '../services/menuService'
+import { showToast } from '../utils/toast'
 import { MenuPageShell } from '../components/layout/MenuPageShell'
 import {
   ActionDropdown,
@@ -51,16 +54,50 @@ export default function TaxesManagement() {
   const allSelected =
     pageRows.length > 0 && pageRows.every((row) => selected.has(row.id))
 
+  const [pendingDelete, setPendingDelete] = useState<Tax | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  async function persistStatus(ids: string[], active: boolean) {
+    if (!encryptedOutletId) return
+    const results = await Promise.allSettled(
+      ids.map((id) => updateTaxApi(encryptedOutletId, id, { is_active: active })),
+    )
+    const ok = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'))
+    setTaxes((prev) =>
+      prev.map((row) => (ok.has(row.id) ? { ...row, is_active: active } : row)),
+    )
+    if (ok.size < ids.length) showToast('Failed to update tax status')
+    else showToast(active ? 'Tax activated' : 'Tax deactivated')
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete || !encryptedOutletId) return
+    setDeleting(true)
+    try {
+      await deleteTaxApi(encryptedOutletId, pendingDelete.id)
+      const id = pendingDelete.id
+      setTaxes((prev) => prev.filter((row) => row.id !== id))
+      setSelected((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+      showToast('Tax deleted')
+      setPendingDelete(null)
+      void reload('taxes', { force: true })
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete tax')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   function setSelectedStatus(status: 'Active' | 'Inactive') {
     if (selected.size === 0) {
       setSelectAlertOpen(true)
       return
     }
-    setTaxes((prev) =>
-      prev.map((row) =>
-        selected.has(row.id) ? { ...row, is_active: status === 'Active' } : row,
-      ),
-    )
+    void persistStatus([...selected], status === 'Active')
   }
 
   return (
@@ -176,12 +213,33 @@ export default function TaxesManagement() {
                   <td className="px-3 py-3.5 tabular-nums text-ink">
                     {row.amount}
                   </td>
-                  <td
-                    className={`px-3 py-3.5 font-medium ${
-                      row.is_active ? 'text-success' : 'text-muted'
-                    }`}
-                  >
-                    {row.is_active ? 'Active' : 'Inactive'}
+                  <td className="px-3 py-3.5">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={row.is_active}
+                        aria-label={`${row.title} active`}
+                        data-tooltip={row.is_active ? 'Deactivate' : 'Activate'}
+                        onClick={() => void persistStatus([row.id], !row.is_active)}
+                        className={`relative inline-flex h-4 w-8 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                          row.is_active ? 'bg-primary' : 'bg-line'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block size-3 rounded-full bg-card transition-transform ${
+                            row.is_active ? 'translate-x-4.5' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </button>
+                      <span
+                        className={`font-medium ${
+                          row.is_active ? 'text-success' : 'text-muted'
+                        }`}
+                      >
+                        {row.is_active ? 'Active' : 'Inactive'}
+                      </span>
+                    </div>
                   </td>
                   <td className="px-3 py-3.5">
                     <div className="flex items-center gap-1">
@@ -196,6 +254,12 @@ export default function TaxesManagement() {
                         onClick={() => setChangesName(row.title)}
                       >
                         <ClipboardList size={16} />
+                      </RowActionButton>
+                      <RowActionButton
+                        label="Delete"
+                        onClick={() => setPendingDelete(row)}
+                      >
+                        <Trash2 size={16} />
                       </RowActionButton>
                     </div>
                   </td>
@@ -220,6 +284,17 @@ export default function TaxesManagement() {
       <SelectRecordAlert
         open={selectAlertOpen}
         onClose={() => setSelectAlertOpen(false)}
+      />
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete tax"
+        target={pendingDelete?.title}
+        message={`${pendingDelete?.title ?? 'This tax'} will be removed from the tax list.`}
+        note="The tax is archived, not erased. It stops being applied to new bills; past bills keep their recorded tax."
+        confirmLabel="Delete tax"
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onClose={() => setPendingDelete(null)}
       />
       <ShowChangesModal
         open={Boolean(changesName)}

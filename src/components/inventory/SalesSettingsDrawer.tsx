@@ -11,11 +11,11 @@ import {
   X,
 } from 'lucide-react'
 import { PrimaryButton } from '../menu/MenuActionButtons'
+import { useInventorySettings } from '../../utils/useInventorySettings'
 
 interface SalesSettingsDrawerProps {
   open: boolean
   onClose: () => void
-  onSave?: () => void
 }
 
 type RoundingMode = 'normal' | 'none' | 'up' | 'down'
@@ -23,7 +23,6 @@ type RoundingMode = 'normal' | 'none' | 'up' | 'down'
 export function SalesSettingsDrawer({
   open,
   onClose,
-  onSave,
 }: SalesSettingsDrawerProps) {
   const [invoiceLabel, setInvoiceLabel] = useState('TAX INVOICE')
   const [rounding, setRounding] = useState<RoundingMode>('none')
@@ -31,6 +30,16 @@ export function SalesSettingsDrawer({
   const [avgPurchasePrice, setAvgPurchasePrice] = useState<'yes' | 'no'>('no')
   const [termsOpen, setTermsOpen] = useState(true)
   const [terms, setTerms] = useState('')
+  const { settings, save } = useInventorySettings(open)
+
+  useEffect(() => {
+    if (!settings) return
+    setInvoiceLabel(settings.sales_invoice_label)
+    setRounding(settings.sales_rounding as RoundingMode)
+    setCessTax(settings.show_cess_tax ? 'yes' : 'no')
+    setAvgPurchasePrice(settings.use_avg_purchase_price ? 'yes' : 'no')
+    setTerms(settings.sales_terms)
+  }, [settings])
 
   useEffect(() => {
     if (!open) return
@@ -46,9 +55,15 @@ export function SalesSettingsDrawer({
     }
   }, [open, onClose])
 
-  function handleSave() {
-    onSave?.()
-    onClose()
+  async function handleSave() {
+    const saved = await save({
+      sales_invoice_label: invoiceLabel,
+      sales_rounding: rounding,
+      show_cess_tax: cessTax === 'yes',
+      use_avg_purchase_price: avgPurchasePrice === 'yes',
+      sales_terms: terms,
+    })
+    if (saved) onClose()
   }
 
   function RadioGroup({
@@ -259,7 +274,7 @@ export function SalesSettingsDrawer({
             >
               Cancel
             </button>
-            <PrimaryButton onClick={handleSave}>Save</PrimaryButton>
+            <PrimaryButton disabled={!settings} onClick={() => void handleSave()}>Save</PrimaryButton>
           </div>
         </div>
       </aside>

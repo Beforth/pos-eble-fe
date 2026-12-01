@@ -19,14 +19,6 @@ interface RecipeCostingCalculationDrawerProps {
   materials?: RecipeMaterial[]
 }
 
-const DEFAULT_MATERIALS: RecipeMaterial[] = [
-  { name: 'Jalapeno', qty: '0.000', unit: 'Kg', price: '0.000' },
-  { name: 'Sandwich Bread', qty: '0.000', unit: 'Pcs', price: '0.000' },
-  { name: 'Veg Patty', qty: '0.000', unit: 'Pcs', price: '0.000' },
-  { name: 'Cheese Tikki', qty: '0.000', unit: 'Pcs', price: '0.000' },
-  { name: 'Vegetable Sauce', qty: '0.000', unit: 'Kg', price: '0.000' },
-]
-
 export function RecipeCostingCalculationDrawer({
   open,
   onClose,
@@ -34,7 +26,7 @@ export function RecipeCostingCalculationDrawer({
   sellingPrice,
   recipeCosting,
   margin,
-  materials = DEFAULT_MATERIALS,
+  materials = [],
 }: RecipeCostingCalculationDrawerProps) {
   useEffect(() => {
     if (!open) return

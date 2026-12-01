@@ -44,6 +44,7 @@ import {
   updatePurchaseReturnApi,
   type RawMaterial,
   type Supplier,
+  type OtherDetails,
 } from '../../services/inventoryService'
 import { downloadCsv } from '../../utils/downloadFile'
 
@@ -108,6 +109,7 @@ export default function AddPurchaseReturn() {
   const [paymentType, setPaymentType] = useState<'unpaid' | 'paid'>('unpaid')
   const [error, setError] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [otherDetails, setOtherDetails] = useState<OtherDetails>({})
   const [saving, setSaving] = useState(false)
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([])
@@ -208,6 +210,7 @@ export default function AddPurchaseReturn() {
     if (!id || !encryptedOutletId) return
     getPurchaseReturnApi(encryptedOutletId, id)
       .then((row) => {
+        setOtherDetails(row.other_details ?? {})
         setReturnTo(row.source_type === 'supplier' ? 'supplier' : 'restaurant')
         setSupplier(row.supplier_name ?? '')
         setRestaurant(row.restaurant_name ?? '')
@@ -354,6 +357,7 @@ export default function AddPurchaseReturn() {
         po_number: poNumber,
         invoice_number: invoiceNo,
         recipient_can_edit: recipientCanEdit,
+        other_details: otherDetails,
         subtotal: String(totals.subTotal),
         delivery_charges: String(deliveryCharges),
         grand_total: String(totals.grand),
@@ -839,6 +843,8 @@ export default function AddPurchaseReturn() {
       </div>
 
       <OtherDetailsDrawer
+        value={otherDetails}
+        onChange={setOtherDetails}
         open={detailsOpen}
         onClose={() => setDetailsOpen(false)}
         variant="sales"

@@ -7,7 +7,7 @@ import {
   Home,
   LayoutGrid,
   Receipt,
-  Store,
+  // Store, // Finance Marketplace is hidden for now; restore with its sidebar item below.
   Wallet,
   X,
 } from 'lucide-react'
@@ -27,7 +27,7 @@ const FINANCE_ROUTES: Record<string, string> = {
   dashboard: '/finance',
   transactions: '/finance/transactions',
   expenses: '/finance/expenses',
-  marketplace: '/finance/marketplace',
+  // marketplace: '/finance/marketplace', // hidden for now (see App.tsx route)
 }
 
 const NAV_ITEMS: NavLeaf[] = [
@@ -35,7 +35,7 @@ const NAV_ITEMS: NavLeaf[] = [
   { id: 'dashboard', label: 'Dashboard', icon: Home },
   { id: 'transactions', label: 'Transactions', icon: Receipt },
   { id: 'expenses', label: 'Expenses', icon: Wallet },
-  { id: 'marketplace', label: 'Marketplace', icon: Store },
+  // { id: 'marketplace', label: 'Marketplace', icon: Store }, // hidden for now
 ]
 
 interface FinanceSidebarProps {

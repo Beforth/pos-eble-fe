@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { ExternalLink, Lightbulb, X } from 'lucide-react'
-import { PrimaryButton } from '../menu/MenuActionButtons'
 
 interface PurchaseOrderSettingsDrawerProps {
   open: boolean
@@ -9,7 +8,6 @@ interface PurchaseOrderSettingsDrawerProps {
   title?: string
   /** Extra tip line after the shared approval rights message */
   approvalExtra?: string
-  onSave?: () => void
 }
 
 export function PurchaseOrderSettingsDrawer({
@@ -17,7 +15,6 @@ export function PurchaseOrderSettingsDrawer({
   onClose,
   title = 'Purchase Order Settings',
   approvalExtra,
-  onSave,
 }: PurchaseOrderSettingsDrawerProps) {
   useEffect(() => {
     if (!open) return
@@ -32,11 +29,6 @@ export function PurchaseOrderSettingsDrawer({
       document.body.style.overflow = previous
     }
   }, [open, onClose])
-
-  function handleSave() {
-    onSave?.()
-    onClose()
-  }
 
   return createPortal(
     <div
@@ -130,9 +122,8 @@ export function PurchaseOrderSettingsDrawer({
               onClick={onClose}
               className="inline-flex h-9 items-center justify-center rounded-md border border-line bg-card px-4 text-sm font-medium text-ink hover:bg-page"
             >
-              Cancel
+              Close
             </button>
-            <PrimaryButton onClick={handleSave}>Save</PrimaryButton>
           </div>
         </div>
       </aside>

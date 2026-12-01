@@ -1,36 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { showToast } from '../../utils/toast'
 import { downloadCsv } from '../../utils/exportCsv'
-import { ChevronDown, FileText, Lightbulb, Search } from 'lucide-react'
+import { ChevronDown, FileText } from 'lucide-react'
 import { InventoryPageShell } from '../../components/layout/InventoryPageShell'
 import { SearchableSelect } from '../../components/inventory/SearchableSelect'
 import { OutlineButton } from '../../components/menu/MenuActionButtons'
+import { ReportTable } from '../../components/inventory/ReportTable'
+import { useAuth } from '../../auth/AuthContext'
+import { getFoodCostingApi } from '../../services/inventoryService'
+import { useReport } from '../../utils/useReport'
 
-const CATEGORY_OPTIONS = [
-  'All',
-  'Vegetable Sandwich',
-  'Beverages',
-  'Snacks',
-  'Dabeli',
-  'Chaat',
-  'Pizza Mania',
-  'South Indian',
-  'Chinese',
-  'Main Course',
-  'Combos',
-  'No Category',
+const todayIso = () => new Date().toISOString().slice(0, 10)
+
+const HEADERS = [
+  'Date',
+  'Menu Item',
+  'Category',
+  'Order Type',
+  'Qty Sold',
+  'Cost (₹)',
 ]
 
-const ORDER_TYPE_OPTIONS = ['All', 'Dine In', 'Delivery', 'Pick Up']
-
-function ExportMenu({
-  onExportPage,
-  onExportAll,
-}: {
-  onExportPage?: () => void
-  onExportAll?: () => void
-}) {
+function ExportMenu({ onExportAll }: { onExportAll: () => void }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -62,19 +54,7 @@ function ExportMenu({
             <button
               type="button"
               onClick={() => {
-                onExportPage?.()
-                setOpen(false)
-              }}
-              className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-page"
-            >
-              Export Current Page
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              onClick={() => {
-                onExportAll?.()
+                onExportAll()
                 setOpen(false)
               }}
               className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-page"
@@ -89,37 +69,55 @@ function ExportMenu({
 }
 
 export default function FoodCostingReport() {
+  const { encryptedOutletId } = useAuth()
   const [menuItem, setMenuItem] = useState('')
   const [category, setCategory] = useState('All')
   const [orderType, setOrderType] = useState('All')
-  const [fromDate, setFromDate] = useState('2026-08-10')
-  const [toDate, setToDate] = useState('2026-08-11')
+  const [fromDate, setFromDate] = useState(todayIso)
+  const [toDate, setToDate] = useState(todayIso)
+  const [period, setPeriod] = useState(() => ({
+    date_from: todayIso(),
+    date_to: todayIso(),
+  }))
 
+  const load = useCallback(
+    () =>
+      encryptedOutletId
+        ? getFoodCostingApi(encryptedOutletId, period)
+        : null,
+    [encryptedOutletId, period],
+  )
+  const { data, loading } = useReport(load)
+  const all = data ?? []
+  const options = (values: string[]) => ['All', ...new Set(values)]
+  const rows = all
+    .filter(
+      (row) =>
+        row.menu_name.toLowerCase().includes(menuItem.trim().toLowerCase()) &&
+        (category === 'All' ||
+          (row.category_name || 'No Category') === category) &&
+        (orderType === 'All' || row.order_type === orderType),
+    )
+    .map((row) => [
+      row.date,
+      row.menu_name,
+      row.category_name || 'No Category',
+      row.order_type,
+      row.qty,
+      row.cost,
+    ])
 
   function handleClear() {
     setMenuItem('')
     setCategory('All')
     setOrderType('All')
-    setFromDate('2026-08-10')
-    setToDate('2026-08-11')
+    setFromDate(todayIso())
+    setToDate(todayIso())
+    setPeriod({ date_from: todayIso(), date_to: todayIso() })
   }
 
-  function exportRows(
-    rows: (string | number | null | undefined)[][],
-    suffix: 'page' | 'all',
-  ) {
-    downloadCsv(
-      `food-costing-${suffix}-${new Date().toISOString().slice(0, 10)}.csv`,
-      [
-        'Date',
-        'Menu Item',
-        'Category',
-        'Order Type',
-        'Qty Consumed',
-        'Cost (₹)',
-      ],
-      rows,
-    )
+  function exportAll() {
+    downloadCsv(`food-costing-${todayIso()}.csv`, HEADERS, rows)
     showToast(`Exported ${rows.length} rows`)
   }
 
@@ -129,14 +127,7 @@ export default function FoodCostingReport() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-bold text-ink">Food Costing Report</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <OutlineButton onClick={() => showToast('Help Center')}>
-            <Lightbulb size={15} />
-            Help Center
-          </OutlineButton>
-          <ExportMenu
-            onExportPage={() => exportRows([], 'page')}
-            onExportAll={() => exportRows([], 'all')}
-          />
+          <ExportMenu onExportAll={exportAll} />
         </div>
       </div>
 
@@ -156,7 +147,7 @@ export default function FoodCostingReport() {
           <SearchableSelect
             label="Category"
             value={category}
-            options={CATEGORY_OPTIONS}
+            options={options(all.map((row) => row.category_name || 'No Category'))}
             placeholder="All"
             searchPlaceholder="Search"
             includePlaceholderOption={false}
@@ -167,7 +158,7 @@ export default function FoodCostingReport() {
           <SearchableSelect
             label="Order Type"
             value={orderType}
-            options={ORDER_TYPE_OPTIONS}
+            options={options(all.map((row) => row.order_type))}
             placeholder="All"
             searchPlaceholder="Search"
             includePlaceholderOption={false}
@@ -196,7 +187,9 @@ export default function FoodCostingReport() {
             className="h-10 rounded-md border border-line bg-card px-2.5 text-sm outline-none focus:border-primary"
           />
         </div>
-        <OutlineButton onClick={() => showToast('Search applied')}>
+        <OutlineButton
+          onClick={() => setPeriod({ date_from: fromDate, date_to: toDate })}
+        >
           Search
         </OutlineButton>
         <OutlineButton variant="gray" onClick={handleClear}>
@@ -204,18 +197,11 @@ export default function FoodCostingReport() {
         </OutlineButton>
       </div>
 
-      <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-16 text-center">
-        <span className="relative mb-4 text-muted">
-          <FileText size={56} strokeWidth={1.25} className="text-muted/50" />
-          <Search
-            size={24}
-            className="absolute -bottom-1 -right-2 rounded-full bg-card p-0.5 text-muted"
-          />
-        </span>
-        <p className="text-base font-semibold text-ink">
-          No Food Costing Report Found
-        </p>
-      </div>
+      <ReportTable
+        headers={HEADERS}
+        rows={rows}
+        emptyText={loading ? 'Loading…' : 'No Food Costing Report Found'}
+      />
     </InventoryPageShell>
   )
 }

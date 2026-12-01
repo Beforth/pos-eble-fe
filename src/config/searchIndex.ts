@@ -304,7 +304,7 @@ const GROUPS: SearchGroupDef[] = [
       ['Finance Dashboard', '/finance', ['finance', 'money']],
       ['Transactions', '/finance/transactions', ['transactions', 'pos transactions']],
       ['Expenses', '/finance/expenses', ['expenses']],
-      ['Finance Marketplace', '/finance/marketplace', ['marketplace', 'explore']],
+      // ['Finance Marketplace', '/finance/marketplace', ['marketplace', 'explore']], // hidden for now
       ['Marketing Automation', '/marketing', ['marketing', 'marketing automation']],
     ],
   },

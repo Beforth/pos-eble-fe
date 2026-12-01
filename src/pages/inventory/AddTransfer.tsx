@@ -47,6 +47,7 @@ import {
   type InventoryCategory,
   type RawMaterial,
   type Supplier,
+  type OtherDetails,
 } from '../../services/inventoryService'
 
 interface LineItem {
@@ -114,6 +115,11 @@ export default function AddTransfer() {
   const [selectItemAlertOpen, setSelectItemAlertOpen] = useState(false)
   const [poSelectOpen, setPoSelectOpen] = useState(false)
   const [otherDetailsOpen, setOtherDetailsOpen] = useState(false)
+  const [otherDetails, setOtherDetails] = useState<OtherDetails>({})
+  // dropped from the save if the party is changed afterwards
+  const [poLink, setPoLink] = useState<{ id: string; party: string } | null>(
+    null,
+  )
   const [moreActionOpen, setMoreActionOpen] = useState(false)
   const moreActionRef = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
@@ -211,6 +217,12 @@ export default function AddTransfer() {
     if (!id || !encryptedOutletId) return
     getTransferApi(encryptedOutletId, id)
       .then((row) => {
+        setOtherDetails(row.other_details ?? {})
+        setPoLink(
+          row.purchase_order_id
+            ? { id: row.purchase_order_id, party: row.restaurant_name ?? '' }
+            : null,
+        )
         setTransferTo(row.source_type === 'supplier' ? 'supplier' : 'restaurant')
         setParty(row.supplier_name || row.restaurant_name || '')
         setInvoiceDate(row.invoice_date)
@@ -386,6 +398,9 @@ export default function AddTransfer() {
         payment_method: paymentType === 'paid' ? paymentMethod : '',
         update_inventory_stock: updateStock,
         recipient_can_edit: recipientCanEdit,
+        other_details: otherDetails,
+        purchase_order_id:
+          transferTo === 'restaurant' && poLink?.party === party ? poLink.id : null,
         lines: payloadLines,
       }
       if (isEdit && id) await updateTransferApi(encryptedOutletId, id, payload)
@@ -965,13 +980,33 @@ export default function AddTransfer() {
       <SelectPurchaseOrderModal
         open={poSelectOpen}
         onClose={() => setPoSelectOpen(false)}
-        onSelect={(poNumber) => {
-          setChallanNo(poNumber)
+        outletId={encryptedOutletId}
+        onSelect={(order) => {
+          setTransferTo('restaurant')
+          setParty(order.buyer_name)
+          setPoLink({ id: order.id, party: order.buyer_name })
+          setChallanNo(order.po_number)
+          setLines(
+            order.lines.length
+              ? order.lines.map((line) => ({
+                    id: `line-${line.raw_material_id}-${Math.random()}`,
+                    selected: false,
+                    rawMaterial: line.raw_material_name,
+                    qty: line.qty,
+                    unit: line.unit_name,
+                    price: line.price,
+                    amount: line.amount,
+                    note: line.note,
+                }))
+              : [emptyLine()],
+          )
           setPoSelectOpen(false)
-          showToast(`Selected ${poNumber}`)
+          showToast(`Selected ${order.po_number}`)
         }}
       />
       <OtherDetailsDrawer
+        value={otherDetails}
+        onChange={setOtherDetails}
         open={otherDetailsOpen}
         onClose={() => setOtherDetailsOpen(false)}
         variant="transfer"
