@@ -11,6 +11,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { InventoryPageShell } from '../../components/layout/InventoryPageShell'
+import { SelectPurchaseOrderModal } from '../../components/inventory/SelectPurchaseOrderModal'
 import { SearchableSelect } from '../../components/inventory/SearchableSelect'
 import { PaymentHistoryPanel } from '../../components/inventory/PaymentHistoryPanel'
 import {
@@ -96,6 +97,7 @@ export default function AddPurchase() {
   const isEdit = Boolean(id)
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [purchaseOrderId, setPurchaseOrderId] = useState('')
+  const [poSelectOpen, setPoSelectOpen] = useState(false)
   const { units, loadMasters } = useInventoryMasters()
   const [purchaseFrom, setPurchaseFrom] = useState<'supplier' | 'restaurant'>(
     'supplier',
@@ -141,6 +143,7 @@ export default function AddPurchase() {
       otherTaxes,
       paymentType,
       updateStock,
+      purchaseOrderId,
     },
     (saved) => {
       setPurchaseFrom(saved.purchaseFrom)
@@ -154,6 +157,7 @@ export default function AddPurchase() {
       setOtherTaxes(saved.otherTaxes)
       setPaymentType(saved.paymentType)
       setUpdateStock(saved.updateStock)
+      setPurchaseOrderId(saved.purchaseOrderId ?? '')
     },
   )
 
@@ -268,6 +272,32 @@ export default function AddPurchase() {
       ? row.source_type === 'supplier' && row.supplier_name === supplier
       : row.source_type === 'restaurant' && row.restaurant_name === restaurant,
   )
+
+  /** Fills the form from a purchase order and links the purchase to it. */
+  function applyPurchaseOrder(order: PurchaseOrder) {
+    const fromRestaurant = order.source_type === 'restaurant'
+    setPurchaseFrom(fromRestaurant ? 'restaurant' : 'supplier')
+    setSupplier(order.supplier_name ?? '')
+    setRestaurant(order.restaurant_name ?? '')
+    setPurchaseOrderId(order.id)
+    setLines(
+      order.lines.length
+        ? order.lines.map((line) => ({
+            ...emptyLine(),
+            rawMaterial: line.raw_material_name,
+            qty: line.qty,
+            unit: line.unit_name,
+            price: line.price,
+            amount: line.amount,
+            cgst: line.cgst,
+            sgst: line.sgst,
+            igst: line.igst,
+            note: line.note,
+          }))
+        : [emptyLine()],
+    )
+    setPoSelectOpen(false)
+  }
 
   function updateLine(id: string, patch: Partial<LineItem>) {
     setLines((prev) =>
@@ -482,6 +512,7 @@ export default function AddPurchase() {
         </div>
         <button
           type="button"
+          onClick={() => setPoSelectOpen(true)}
           className="text-sm font-semibold text-primary hover:underline"
         >
           Select Purchase Order/Sales &gt;
@@ -659,7 +690,7 @@ export default function AddPurchase() {
             {lines.map((line) => (
               <tr
                 key={line.id}
-                className={`border-b border-line last:border-b-0 ${
+                className={`border-b border-line align-top last:border-b-0 ${
                   getInsufficientStockMaterial(error) === line.rawMaterial
                     ? 'bg-red-50 outline outline-1 outline-red-200'
                     : ''
@@ -672,7 +703,7 @@ export default function AddPurchase() {
                     onChange={(event) =>
                       updateLine(line.id, { selected: event.target.checked })
                     }
-                    className="size-4 accent-primary"
+                    className="mt-2.5 size-4 accent-primary"
                     aria-label="Select row"
                   />
                 </td>
@@ -873,7 +904,7 @@ export default function AddPurchase() {
                   </div>
                 </td>
                 <td className="px-3 py-2.5">
-                  <div className="flex items-center gap-1">
+                  <div className="flex h-9 items-center gap-1">
                     <button
                       type="button"
                       aria-label="Add note"
@@ -1059,6 +1090,12 @@ export default function AddPurchase() {
         </div>
       ) : null}
       {quickAdd.host}
+      <SelectPurchaseOrderModal
+        open={poSelectOpen}
+        onClose={() => setPoSelectOpen(false)}
+        ownOrders={purchaseOrders}
+        onSelect={applyPurchaseOrder}
+      />
     </InventoryPageShell>
   )
 }

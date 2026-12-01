@@ -92,7 +92,6 @@ import ScheduleChannelMenu from './pages/ScheduleChannelMenu'
 import PhysicalMenu from './pages/PhysicalMenu'
 import InventoryDashboard from './pages/inventory/InventoryDashboard'
 import InventorySettings from './pages/inventory/InventorySettings'
-import InventoryPlaceholder from './pages/inventory/InventoryPlaceholder'
 import InventoryOldDashboard from './pages/inventory/InventoryOldDashboard'
 import StockPurchase, {
   PurchaseOrder,
@@ -2096,10 +2095,23 @@ export default function App() {
             path="/billing/inventory/categories"
             element={
               <ProtectedRoute>
-                <InventoryPlaceholder
-                  activeItem="categories"
-                  title="Categories"
-                />
+                <InventoryCategories />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/billing/inventory/categories/new"
+            element={
+              <ProtectedRoute>
+                <AddInventoryCategory />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/billing/inventory/categories/:id/edit"
+            element={
+              <ProtectedRoute>
+                <AddInventoryCategory />
               </ProtectedRoute>
             }
           />

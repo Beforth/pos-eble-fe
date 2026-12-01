@@ -209,8 +209,15 @@ export function StockShortfallNote({
 // ---------------------------------------------------------------------------
 // useInventoryFormDraft
 // ---------------------------------------------------------------------------
-// Auto-saves the form to localStorage 400 ms after any change, and exposes
+// Auto-saves the form to localStorage on every user change, and exposes
 // a "restore draft" / "discard draft" API. Clears on successful save.
+
+/** Form content for comparison; row `id`s are random per mount, so ignored. */
+function draftSignature(value: unknown) {
+  return JSON.stringify(value, (name, field) =>
+    name === 'id' ? undefined : field,
+  )
+}
 
 export function useInventoryFormDraft<T>(
   key: string,
@@ -219,14 +226,36 @@ export function useInventoryFormDraft<T>(
 ) {
   // True once the initial localStorage read has completed
   const readyRef = useRef(false)
+  // True once the user has clicked or typed on this form
+  const touchedRef = useRef(false)
+  // The form as it looked before the user changed anything
+  const baselineRef = useRef('')
   // Non-null while there is an unacknowledged draft the user hasn't seen yet
   const [storedDraft, setStoredDraft] = useState<T | null>(null)
+  const signature = draftSignature(value)
+
+  useEffect(() => {
+    const markTouched = () => {
+      touchedRef.current = true
+    }
+    document.addEventListener('pointerdown', markTouched, true)
+    document.addEventListener('keydown', markTouched, true)
+    return () => {
+      document.removeEventListener('pointerdown', markTouched, true)
+      document.removeEventListener('keydown', markTouched, true)
+    }
+  }, [])
 
   // On mount: read any existing draft from storage
   useEffect(() => {
     try {
       const stored = localStorage.getItem(key)
-      if (stored) setStoredDraft(JSON.parse(stored) as T)
+      if (stored) {
+        const parsed = JSON.parse(stored) as T
+        // A draft identical to the form has nothing to restore
+        if (draftSignature(parsed) === signature) localStorage.removeItem(key)
+        else setStoredDraft(parsed)
+      }
     } catch {
       localStorage.removeItem(key)
     } finally {
@@ -236,20 +265,26 @@ export function useInventoryFormDraft<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Auto-save: runs whenever value changes AFTER the draft has been
+  // Auto-save: runs whenever the form changes AFTER the draft has been
   // dismissed (storedDraft === null means the user has dealt with any
   // previous draft and we should start saving the current form state).
+  // Untouched changes (defaults, a record loading) are never saved.
   useEffect(() => {
+    if (!touchedRef.current) {
+      baselineRef.current = signature
+      return
+    }
     if (!readyRef.current || storedDraft !== null) return
-    const timer = window.setTimeout(() => {
-      try {
-        localStorage.setItem(key, JSON.stringify(value))
-      } catch {
-        // Storage quota exceeded – silently skip
-      }
-    }, 400)
-    return () => window.clearTimeout(timer)
-  }, [key, storedDraft, value])
+    if (signature === baselineRef.current) return
+    // Written at once: a delayed save is lost if the page refreshes first
+    try {
+      localStorage.setItem(key, JSON.stringify(value))
+    } catch {
+      // Storage quota exceeded – silently skip
+    }
+    // `value` is a new object on every render; `signature` tracks its content
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, storedDraft, signature])
 
   return {
     /** True when an unrestored draft exists (show the recovery banner). */

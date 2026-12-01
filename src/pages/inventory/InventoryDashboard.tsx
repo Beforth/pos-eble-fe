@@ -23,9 +23,11 @@ import { useAuth } from '../../auth/AuthContext'
 import { ApiError } from '../../services/apiClient'
 import {
   getDashboardSummaryApi,
+  getFoodCostingApi,
   type DashboardSummary,
 } from '../../services/inventoryService'
 import { showToast } from '../../utils/toast'
+import { useReport } from '../../utils/useReport'
 
 const MONTHS = [
   'January',
@@ -107,6 +109,28 @@ export default function InventoryDashboard() {
   useEffect(() => {
     void load()
   }, [load])
+
+  const loadCogs = useCallback(
+    () =>
+      encryptedOutletId
+        ? getFoodCostingApi(encryptedOutletId, {
+            date_from: dateKey,
+            date_to: dateKey,
+          })
+        : null,
+    [encryptedOutletId, dateKey],
+  )
+  const { data: cogsRows, loading: cogsLoading } = useReport(loadCogs)
+  // One row per item and order type comes back; the widget shows one per item.
+  const costByItem = new Map<string, number>()
+  for (const row of cogsRows ?? []) {
+    costByItem.set(
+      row.menu_name,
+      (costByItem.get(row.menu_name) ?? 0) + Number(row.cost),
+    )
+  }
+  const cogsItems = [...costByItem].sort((a, b) => b[1] - a[1])
+  const cogsTotal = cogsItems.reduce((sum, [, cost]) => sum + cost, 0)
 
   const pieData =
     summary?.top_materials.map((row, index) => ({
@@ -378,18 +402,51 @@ export default function InventoryDashboard() {
           <div>
             <h2 className="text-lg font-bold text-ink">COGS Breakdown</h2>
             <p className="mt-1 text-sm text-muted">
-              Food costing is not available yet — recipe/sales cost engine
-              pending.
+              Selected-day ingredient cost per item, at current prices. Items
+              without a recipe are left out.
             </p>
           </div>
-          <span className="rounded-lg bg-page px-2.5 py-1 text-xs font-medium text-muted">
-            COGS unavailable
-          </span>
+          <button
+            type="button"
+            onClick={() => navigate('/inventory/other-reports/food-costing')}
+            className="h-8 rounded-md border border-line bg-card px-2.5 text-xs font-semibold text-ink hover:bg-page"
+          >
+            View Report
+          </button>
         </div>
-        <div className="flex min-h-[120px] items-center justify-center rounded-xl border border-dashed border-line text-sm text-muted">
-          Item margins and ingredient COGS will appear here once costing is
-          implemented.
-        </div>
+        {cogsItems.length === 0 ? (
+          <div className="flex min-h-[120px] items-center justify-center rounded-xl border border-dashed border-line text-sm text-muted">
+            {cogsLoading ? 'Loading…' : 'No food cost recorded for this day'}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-line p-4">
+            <p className="mb-3 text-sm text-muted">
+              Total{' '}
+              <span className="font-bold text-ink">₹ {money(cogsTotal)}</span>
+              {cogsItems.length > 8 ? ' · top 8 items shown' : ''}
+            </p>
+            <ul className="space-y-2.5">
+              {cogsItems.slice(0, 8).map(([name, cost]) => (
+                <li key={name} className="flex items-center gap-3">
+                  <span className="w-40 shrink-0 truncate text-sm font-medium text-ink">
+                    {name}
+                  </span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-line">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{
+                        width: `${cogsTotal ? (cost / cogsTotal) * 100 : 0}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="w-20 shrink-0 text-right text-xs text-muted">
+                    ₹ {money(cost)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section className="mb-6 rounded-xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5">
@@ -519,8 +576,8 @@ export default function InventoryDashboard() {
         <div className="flex items-start gap-2.5">
           <Lightbulb size={18} className="mt-0.5 shrink-0 text-accent" />
           <p className="text-sm text-ink">
-            Dashboard KPIs use live stock and documents. COGS widgets stay empty
-            until costing is built.
+            Dashboard KPIs use live stock and documents. Food cost needs a
+            recipe on each menu item.
           </p>
         </div>
       </div>
