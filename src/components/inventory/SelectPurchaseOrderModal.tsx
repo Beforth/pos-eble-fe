@@ -5,25 +5,38 @@ import { ChevronDown, FileText, Search, X } from 'lucide-react'
 import {
   listIncomingPurchaseOrdersApi,
   type IncomingPurchaseOrder,
+  type PurchaseOrder,
 } from '../../services/inventoryService'
 import { useReport } from '../../utils/useReport'
 
-interface SelectPurchaseOrderModalProps {
+/** The outlet's own PO, or one another outlet raised on it (`buyer_name`). */
+type OrderRow = PurchaseOrder & { buyer_name?: string }
+
+function partyName(order: OrderRow) {
+  return order.buyer_name ?? order.supplier_name ?? order.restaurant_name ?? ''
+}
+
+interface SelectPurchaseOrderModalProps<T extends OrderRow> {
   open: boolean
   onClose: () => void
   /** Omit where there is nothing to pick from; the list stays empty. */
   outletId?: string | null
-  onSelect?: (order: IncomingPurchaseOrder) => void
+  /** Orders to list instead of the incoming ones fetched by `outletId`. */
+  ownOrders?: T[]
+  onSelect?: (order: T) => void
   title?: string
 }
 
-export function SelectPurchaseOrderModal({
+export function SelectPurchaseOrderModal<
+  T extends OrderRow = IncomingPurchaseOrder,
+>({
   open,
   onClose,
   outletId,
+  ownOrders,
   onSelect,
   title = 'Purchase Order',
-}: SelectPurchaseOrderModalProps) {
+}: SelectPurchaseOrderModalProps<T>) {
   const [query, setQuery] = useState('')
   const [supplierView, setSupplierView] = useState(false)
   const [sort, setSort] = useState('oldest')
@@ -34,10 +47,12 @@ export function SelectPurchaseOrderModal({
   )
   const { data, loading } = useReport(load)
   const term = query.trim().toLowerCase()
-  const orders = (data ?? []).filter((order) =>
-    `${order.po_number} ${order.buyer_name}`.toLowerCase().includes(term),
-  )
-  // the API returns oldest first
+  // without `ownOrders`, T is the default: the incoming order type
+  const orders = (ownOrders ?? ((data ?? []) as OrderRow[] as T[]))
+    .filter((order) =>
+      `${order.po_number} ${partyName(order)}`.toLowerCase().includes(term),
+    )
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
   if (sort === 'newest') orders.reverse()
 
   useEffect(() => {
@@ -75,7 +90,7 @@ export function SelectPurchaseOrderModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="select-po-title"
-        className={`absolute inset-y-0 right-0 flex w-full max-w-xl flex-col bg-card shadow-2xl transition-transform duration-300 ease-out ${
+        className={`absolute inset-y-0 right-0 flex w-full max-w-2xl flex-col bg-card shadow-2xl transition-transform duration-300 ease-out ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -150,35 +165,49 @@ export function SelectPurchaseOrderModal({
         </div>
 
         {orders.length > 0 ? (
-          <ul className="min-h-0 flex-1 overflow-y-auto">
-            {orders.map((order) => (
-              <li key={order.id} className="border-b border-line">
-                <button
-                  type="button"
-                  onClick={() => onSelect?.(order)}
-                  className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left hover:bg-page"
-                >
-                  <span>
-                    <span className="block text-sm font-semibold text-ink">
-                      {order.po_number}
-                    </span>
-                    <span className="block text-xs text-muted">
+          <div className="min-h-0 flex-1 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 border-b border-line bg-page text-xs font-semibold text-muted">
+                <tr>
+                  <th className="px-5 py-3">PO No</th>
+                  <th className="px-3 py-3">
+                    {supplierView ? 'Items' : 'Party'}
+                  </th>
+                  <th className="px-3 py-3">Delivery Date</th>
+                  <th className="px-5 py-3 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {orders.map((order) => (
+                  <tr
+                    key={order.id}
+                    onClick={() => onSelect?.(order)}
+                    className="cursor-pointer hover:bg-primary/5"
+                  >
+                    <td className="whitespace-nowrap px-5 py-3 font-semibold text-ink">
+                      {/* keyboard access: its click reaches the row */}
+                      <button type="button" className="cursor-pointer">
+                        {order.po_number}
+                      </button>
+                    </td>
+                    <td className="px-3 py-3 text-ink">
                       {supplierView
                         ? order.lines
                             .map((line) => line.raw_material_name)
                             .join(', ')
-                        : order.buyer_name}
-                      {' · '}
+                        : partyName(order)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-muted">
                       {order.delivery_date}
-                    </span>
-                  </span>
-                  <span className="text-sm tabular-nums text-ink">
-                    {order.grand_total}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                    </td>
+                    <td className="px-5 py-3 text-right tabular-nums text-ink">
+                      {order.grand_total}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
             <span className="relative mb-4 text-muted">

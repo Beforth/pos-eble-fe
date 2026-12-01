@@ -135,6 +135,7 @@ export default function AddPurchaseReturn() {
       deliveryCharges,
       recipientCanEdit,
       paymentType,
+      otherDetails,
     },
     (saved) => {
       setReturnTo(saved.returnTo)
@@ -148,6 +149,7 @@ export default function AddPurchaseReturn() {
       setDeliveryCharges(saved.deliveryCharges)
       setRecipientCanEdit(saved.recipientCanEdit)
       setPaymentType(saved.paymentType)
+      setOtherDetails(saved.otherDetails ?? {})
     },
   )
 
@@ -572,7 +574,7 @@ export default function AddPurchaseReturn() {
             {lines.map((line) => (
               <tr
                 key={line.id}
-                className={`border-b border-line last:border-b-0 ${
+                className={`border-b border-line align-top last:border-b-0 ${
                   getInsufficientStockMaterial(error) === line.rawMaterial
                     ? 'bg-red-50 outline outline-1 outline-red-200'
                     : ''
@@ -585,7 +587,7 @@ export default function AddPurchaseReturn() {
                     onChange={(event) =>
                       updateLine(line.id, { selected: event.target.checked })
                     }
-                    className="size-4 accent-primary"
+                    className="mt-2.5 size-4 accent-primary"
                     aria-label="Select row"
                   />
                 </td>
@@ -705,7 +707,7 @@ export default function AddPurchaseReturn() {
                   </td>
                 ))}
                 <td className="px-3 py-2.5">
-                  <div className="flex items-center gap-1">
+                  <div className="flex h-9 items-center gap-1">
                     <button
                       type="button"
                       aria-label="Duplicate row"

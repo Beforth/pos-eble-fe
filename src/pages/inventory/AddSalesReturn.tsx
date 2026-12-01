@@ -162,6 +162,7 @@ export default function AddSalesReturn() {
       paidAmount,
       paymentMethod,
       updateStock,
+      discountType,
     },
     (saved) => {
       setReturnFrom(saved.returnFrom)
@@ -178,6 +179,7 @@ export default function AddSalesReturn() {
       setPaidAmount(saved.paidAmount)
       setPaymentMethod(saved.paymentMethod)
       setUpdateStock(saved.updateStock)
+      setDiscountType(saved.discountType ?? 'invoice')
     },
   )
 
@@ -757,7 +759,7 @@ export default function AddSalesReturn() {
             {lines.map((line) => (
               <tr
                 key={line.id}
-                className={`border-b border-line last:border-b-0 ${
+                className={`border-b border-line align-top last:border-b-0 ${
                   getInsufficientStockMaterial(error) === line.rawMaterial
                     ? 'bg-red-50 outline outline-1 outline-red-200'
                     : ''
@@ -770,7 +772,7 @@ export default function AddSalesReturn() {
                     onChange={(event) =>
                       updateLine(line.id, { selected: event.target.checked })
                     }
-                    className="size-4 accent-primary"
+                    className="mt-2.5 size-4 accent-primary"
                     aria-label="Select row"
                   />
                 </td>
@@ -901,7 +903,7 @@ export default function AddSalesReturn() {
                   </div>
                 </td>
                 <td className="px-3 py-2.5">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex h-9 items-center gap-1.5">
                     <button
                       type="button"
                       aria-label="Add note"

@@ -150,6 +150,8 @@ export default function AddTransfer() {
       paymentMethod,
       updateStock,
       recipientCanEdit,
+      otherDetails,
+      poLink,
     },
     (saved) => {
       setTransferTo(saved.transferTo)
@@ -164,6 +166,8 @@ export default function AddTransfer() {
       setPaymentMethod(saved.paymentMethod)
       setUpdateStock(saved.updateStock)
       setRecipientCanEdit(saved.recipientCanEdit)
+      setOtherDetails(saved.otherDetails ?? {})
+      setPoLink(saved.poLink ?? null)
     },
   )
 
@@ -654,7 +658,7 @@ export default function AddTransfer() {
             {lines.map((line) => (
               <tr
                 key={line.id}
-                className={`border-b border-line last:border-b-0 ${
+                className={`border-b border-line align-top last:border-b-0 ${
                   getInsufficientStockMaterial(error) === line.rawMaterial
                     ? 'bg-red-50 outline outline-1 outline-red-200'
                     : ''
@@ -667,7 +671,7 @@ export default function AddTransfer() {
                     onChange={(event) =>
                       updateLine(line.id, { selected: event.target.checked })
                     }
-                    className="size-4 accent-primary"
+                    className="mt-2.5 size-4 accent-primary"
                     aria-label="Select row"
                   />
                 </td>
@@ -766,7 +770,7 @@ export default function AddTransfer() {
                   />
                 </td>
                 <td className="px-3 py-2.5">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex h-9 items-center gap-1.5">
                     <button
                       type="button"
                       aria-label="Add note"
