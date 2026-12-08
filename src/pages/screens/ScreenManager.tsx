@@ -36,7 +36,8 @@ export default function ScreenManager() {
     setLoading(true)
     Promise.all([
       fetchScreens(encryptedOutletId),
-      warmScreenLookups(encryptedOutletId),
+      // Names only. A kitchen login cannot read the menu: keep the list anyway.
+      warmScreenLookups(encryptedOutletId).catch(() => undefined),
     ])
       .then(([list]) => setScreens(list))
       .catch(() => setScreens([]))
