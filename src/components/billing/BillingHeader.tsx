@@ -35,6 +35,7 @@ import { ChangelogModal } from '../layout/ChangelogModal'
 import { isCashierUser } from '../../auth/routePermissions'
 import { BrandLogo } from '../brand/BrandLogo'
 import { HoldIcon } from '../icons/HoldIcon'
+import { InstallAppButton } from '../common/InstallAppButton'
 import { BillingNotificationsDrawer } from './BillingNotificationsDrawer'
 import { useNotifications } from '../../state/NotificationsContext'
 import { HoldDrawer } from './HoldDrawer'
@@ -566,6 +567,10 @@ export function BillingHeader({
                     <RefreshCw size={18} className="text-muted" />
                     Check Updates
                   </button>
+                </li>
+
+                <li>
+                  <InstallAppButton />
                 </li>
 
                 {canSeeHome ? (
