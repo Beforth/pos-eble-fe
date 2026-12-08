@@ -60,6 +60,7 @@ import { isCashierUser } from '../../auth/routePermissions'
 import { Avatar } from '../common/Avatar'
 import { brand } from '../../theme/brand'
 import { SidebarLogoToggle } from './SidebarLogoToggle'
+import { InstallAppButton } from '../common/InstallAppButton'
 import { SidebarNavItem, type NavItemDef } from './SidebarNavItem'
 import { useChrome } from '../../state/ChromeContext'
 import {
@@ -775,6 +776,7 @@ export function Sidebar({
         <div className="border-t border-line px-2.5 py-2">
           {collapsed ? (
             <div className="flex flex-col items-center gap-2">
+              <InstallAppButton variant="icon" />
                 <Avatar src={user?.photoUrl} name={user?.name ?? brand.shopName} size="sm" />
               <button
                 type="button"
@@ -788,6 +790,7 @@ export function Sidebar({
             </div>
           ) : (
             <>
+              <InstallAppButton />
               <div className="flex w-full items-center gap-2.5 px-3 py-2.5">
               <Avatar src={user?.photoUrl} name={user?.name ?? brand.shopName} size="sm" />
                 <span
