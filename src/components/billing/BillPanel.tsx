@@ -1563,7 +1563,7 @@ export function BillPanel({
             </button>
           </div>
 
-          <div className="flex items-end justify-between">
+          <div className="flex items-center justify-between">
             <div>
               <span className="text-sm font-semibold text-ink">Total</span>
               {hasSentKots && currentTotal > 0 ? (

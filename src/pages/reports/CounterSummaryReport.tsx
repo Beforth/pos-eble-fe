@@ -3,6 +3,7 @@ import { useAuth } from '../../auth/AuthContext'
 import {
   ColumnsMenu,
   LoadState,
+  PaymentFilter,
   ReportCard,
   ReportFilterBar,
   ReportShell,
@@ -26,6 +27,7 @@ export default function CounterSummaryReport() {
   const { encryptedOutletId } = useAuth()
   const [from, setFrom] = useState(todayIso)
   const [to, setTo] = useState(todayIso)
+  const [payment, setPayment] = useState('')
   const [search, setSearch] = useState('')
   const [data, setData] = useState<ReportResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -37,7 +39,7 @@ export default function CounterSummaryReport() {
     let cancelled = false
     setLoading(true)
     setError('')
-    fetchReportApi(encryptedOutletId, 'counter-summary', { from, to })
+    fetchReportApi(encryptedOutletId, 'counter-summary', { from, to, payment })
       .then((result) => {
         if (!cancelled) setData(result)
       })
@@ -52,7 +54,7 @@ export default function CounterSummaryReport() {
     return () => {
       cancelled = true
     }
-  }, [encryptedOutletId, from, to])
+  }, [encryptedOutletId, from, to, payment])
 
   const columns = useMemo(
     () => (data?.columns ?? []).filter((col) => !hidden.has(col.key)),
@@ -113,6 +115,13 @@ export default function CounterSummaryReport() {
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>
         <SearchField value={search} onChange={setSearch} placeholder="Search counter" />
+        <PaymentFilter
+          value={payment}
+          onChange={(next) => {
+            setPayment(next)
+            setHidden(new Set())
+          }}
+        />
         <ColumnsMenu
           options={(data?.columns ?? [])
             .filter((col) => col.key !== 'counter')

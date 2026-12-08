@@ -12,6 +12,7 @@ import {
 import { BillingHeader } from '../billing/BillingHeader'
 import { useNewOrder } from '../../state/useNewOrder'
 import { datePresets } from '../../utils/reportDates'
+import { PAYMENT_OPTIONS } from '../../services/reportService'
 
 /** Page frame shared by the report screens: billing header, title strip, scrolling body. */
 export function ReportShell({
@@ -274,6 +275,32 @@ export function SearchField({
         className="h-10 w-full rounded-xl border border-line bg-card pl-9 pr-3 text-sm text-ink outline-none placeholder:text-muted focus:border-primary"
       />
     </div>
+  )
+}
+
+/** "Payment by" dropdown for the reports that carry payment data. */
+export function PaymentFilter({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm text-muted">
+      Payment by
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 rounded-xl border border-line bg-card px-2 text-sm text-ink outline-none focus:border-primary"
+      >
+        {PAYMENT_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 

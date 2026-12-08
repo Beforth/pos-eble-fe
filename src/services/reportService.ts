@@ -47,14 +47,50 @@ export interface ReportResult {
 }
 
 /** `GET /api/v1/orders/{outlet}/reports/{slug}/?from=&to=` (outlet-local days). */
+/** `payment` narrows the report to one payment group; '' or absent = all. */
+export interface ReportQuery {
+  from: string
+  to: string
+  payment?: string
+}
+
+export const PAYMENT_OPTIONS = [
+  { value: '', label: 'All' },
+  { value: 'cash', label: 'Cash' },
+  { value: 'card', label: 'Card' },
+  { value: 'upi', label: 'UPI' },
+  { value: 'wallet', label: 'Wallet' },
+  { value: 'online', label: 'Online' },
+  { value: 'due', label: 'Due' },
+  { value: 'other', label: 'Other' },
+]
+
+/** Reports the server accepts `?payment=` for. */
+export const PAYMENT_FILTER_SLUGS: readonly string[] = [
+  'sales-report',
+  'order-summary',
+  'employee-summary',
+  'counter-summary',
+  'settlement-summary',
+  'payment-mode',
+  'bills',
+  'cancelled',
+  'discounts',
+]
+
+function reportQuery({ from, to, payment }: ReportQuery): string {
+  const query = new URLSearchParams({ from, to })
+  if (payment) query.set('payment', payment)
+  return query.toString()
+}
+
 export function fetchReportApi(
   outletId: string,
   slug: ReportSlug,
-  range: { from: string; to: string },
+  range: ReportQuery,
 ): Promise<ReportResult> {
-  const query = new URLSearchParams({ from: range.from, to: range.to })
   return apiRequest<ReportResult>(
-    `/api/v1/orders/${outletId}/reports/${slug}/?${query.toString()}`,
+    `/api/v1/orders/${outletId}/reports/${slug}/?${reportQuery(range)}`,
     { method: 'GET', token: localStorage.getItem(AUTH_TOKEN_KEY) ?? undefined },
   )
 }
@@ -85,11 +121,10 @@ export interface OrderSummaryResult {
 /** `GET /api/v1/orders/{outlet}/reports/order-summary/` — blocks, not table rows. */
 export function fetchOrderSummaryApi(
   outletId: string,
-  range: { from: string; to: string },
+  range: ReportQuery,
 ): Promise<OrderSummaryResult> {
-  const query = new URLSearchParams({ from: range.from, to: range.to })
   return apiRequest<OrderSummaryResult>(
-    `/api/v1/orders/${outletId}/reports/order-summary/?${query.toString()}`,
+    `/api/v1/orders/${outletId}/reports/order-summary/?${reportQuery(range)}`,
     { method: 'GET', token: localStorage.getItem(AUTH_TOKEN_KEY) ?? undefined },
   )
 }
@@ -117,11 +152,10 @@ export interface EmployeeSummaryResult {
 /** `GET /api/v1/orders/{outlet}/reports/employee-summary/` — per billing user blocks. */
 export function fetchEmployeeSummaryApi(
   outletId: string,
-  range: { from: string; to: string },
+  range: ReportQuery,
 ): Promise<EmployeeSummaryResult> {
-  const query = new URLSearchParams({ from: range.from, to: range.to })
   return apiRequest<EmployeeSummaryResult>(
-    `/api/v1/orders/${outletId}/reports/employee-summary/?${query.toString()}`,
+    `/api/v1/orders/${outletId}/reports/employee-summary/?${reportQuery(range)}`,
     { method: 'GET', token: localStorage.getItem(AUTH_TOKEN_KEY) ?? undefined },
   )
 }

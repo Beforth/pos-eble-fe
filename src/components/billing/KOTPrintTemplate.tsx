@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { type KotTicket } from '../../mocks/kotViewData'
-import { brand } from '../../theme/brand'
 
 interface KOTPrintTemplateProps {
   ticket: KotTicket
@@ -129,7 +128,6 @@ export function KOTPrintTemplate({ ticket, autoPrint = false, onClose }: KOTPrin
 
       <div id="kot-ticket" style={ticketStyle}>
         <div style={{ textAlign: 'center', marginBottom: 1 }}>
-          <div style={shopNameStyle}>{brand.shopName}</div>
           <div style={kotLabelStyle}>KITCHEN ORDER TICKET</div>
         </div>
 
@@ -271,12 +269,6 @@ const ticketStyle: React.CSSProperties = {
   fontSize: 15,
   lineHeight: 1.35,
   boxShadow: '0 0 4px rgba(0,0,0,0.3)',
-}
-
-const shopNameStyle: React.CSSProperties = {
-  fontSize: 15,
-  fontWeight: 'bold',
-  textTransform: 'uppercase',
 }
 
 const kotLabelStyle: React.CSSProperties = {

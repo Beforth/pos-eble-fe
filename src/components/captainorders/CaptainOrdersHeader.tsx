@@ -189,9 +189,8 @@ export function CaptainOrdersHeader({
               { icon: Store, label: 'Store', onClick: () => setStoreInfoOpen(true) },
               // Navigating icons are gated exactly like UniversalSearchBar gates
               // its results: `/customer-display` is unmapped (admin-only) and
-              // `/screens` resolves to `cfg_pos_configuration_details_read`,
-              // which no role template carries — rendering them for anyone else
-              // offered a screen ProtectedRoute refuses.
+              // `/screens` needs `pos_kot_live_view` — rendering them for anyone
+              // else offered a screen ProtectedRoute refuses.
               ...(canAccess('/customer-display')
                 ? [
                     {

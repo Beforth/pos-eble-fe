@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { BillingHeader } from '../../components/billing/BillingHeader'
+import { PaymentFilter } from '../../components/reports/ReportShell'
 import { fetchReportApi, type ReportResult } from '../../services/reportService'
 import { useNewOrder } from '../../state/useNewOrder'
 import { downloadCsv } from '../../utils/exportCsv'
@@ -39,6 +40,7 @@ export default function SalesSummaryReport() {
   const [billNo, setBillNo] = useState('')
   const [from, setFrom] = useState(todayIso)
   const [to, setTo] = useState(todayIso)
+  const [payment, setPayment] = useState('')
   const [search, setSearch] = useState('')
   const [data, setData] = useState<ReportResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -52,7 +54,7 @@ export default function SalesSummaryReport() {
     let cancelled = false
     setLoading(true)
     setError('')
-    fetchReportApi(encryptedOutletId, 'sales-report', { from, to })
+    fetchReportApi(encryptedOutletId, 'sales-report', { from, to, payment })
       .then((result) => {
         if (!cancelled) setData(result)
       })
@@ -67,7 +69,7 @@ export default function SalesSummaryReport() {
     return () => {
       cancelled = true
     }
-  }, [encryptedOutletId, from, to])
+  }, [encryptedOutletId, from, to, payment])
 
   useEffect(() => {
     if (!columnsOpen) return
@@ -215,6 +217,8 @@ export default function SalesSummaryReport() {
               className="h-10 w-full rounded-xl border border-line bg-card pl-9 pr-3 text-sm text-ink outline-none placeholder:text-muted focus:border-primary"
             />
           </div>
+
+          <PaymentFilter value={payment} onChange={setPayment} />
 
           <div ref={columnsRef} className="relative">
             <button

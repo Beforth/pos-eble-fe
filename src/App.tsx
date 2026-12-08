@@ -278,6 +278,7 @@ import VariantsManagement from './pages/VariantsManagement'
 
 function RouteErrorBoundary({ children }: { children: ReactNode }) {
   const location = useLocation()
+  const { encryptedOutletId } = useAuth()
   // Dialogs lock the page scroll while open and put it back when they close; two
   // dialogs closed in the other order leave it locked. A new page always starts
   // scrollable, so that never carries over.
@@ -285,7 +286,11 @@ function RouteErrorBoundary({ children }: { children: ReactNode }) {
     document.body.style.overflow = ''
   }, [location.pathname])
   return (
-    <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
+    // Keyed by outlet too, so a switch remounts the page and drops the previous
+    // outlet's menu, selections and cart.
+    <ErrorBoundary key={`${encryptedOutletId}:${location.pathname}`}>
+      {children}
+    </ErrorBoundary>
   )
 }
 

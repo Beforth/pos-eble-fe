@@ -132,6 +132,12 @@ export function ItemGrid({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {!hasItems && categoryOptions.length === 0 ? (
+          <p className="mb-3 rounded-lg border border-dashed border-line bg-card px-4 py-3 text-sm text-muted">
+            This outlet has no menu yet. Add categories and items in Menu to start
+            billing.
+          </p>
+        ) : null}
         {showEmpty ? (
           <div className="flex h-full min-h-[200px] items-center justify-center text-sm text-muted">
             No items match your filters

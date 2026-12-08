@@ -60,8 +60,8 @@ export function RecipeCostingCalculationDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="recipe-calculation-title"
-        className={`absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-card shadow-2xl transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : 'translate-x-full'
+        className={`absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-card transition-transform duration-300 ease-out ${
+          open ? 'translate-x-0 shadow-2xl' : 'translate-x-full'
         }`}
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">

@@ -173,6 +173,8 @@ export interface KotDto {
   kot_no: number
   /** The bill this ticket is on (blank when it has no order). */
   bill_no?: string
+  /** The ticket's order; null without one. */
+  order_id?: string | null
   order_type: KotOrderType
   source: KotSource
   table_id: string
@@ -1315,6 +1317,7 @@ export function kotEventToTicket(dto: KotDto | KotEventData): KotTicket {
     customerName: dto.customer_name?.trim() || undefined,
     billed: Boolean(dto.billed),
     billNo: dto.bill_no?.trim() || undefined,
+    orderId: dto.order_id ?? undefined,
     websiteStatus: dto.website_status ?? undefined,
     note: dto.note?.trim() || undefined,
   }

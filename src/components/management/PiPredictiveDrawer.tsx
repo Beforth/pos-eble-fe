@@ -35,8 +35,8 @@ export function PiPredictiveDrawer({ open, onClose }: PiPredictiveDrawerProps) {
       <aside
         role="dialog"
         aria-label="Predictive Revenue Leakage"
-        className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col bg-card shadow-2xl transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : 'translate-x-full'
+        className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col bg-card transition-transform duration-300 ease-out ${
+          open ? 'translate-x-0 shadow-2xl' : 'translate-x-full'
         }`}
       >
         {/* Drawer Header */}

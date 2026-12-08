@@ -135,8 +135,8 @@ export function KotOrderDetailsDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Order Details"
-        className={`absolute inset-y-0 right-0 flex w-full max-w-3xl flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : 'translate-x-full'
+        className={`absolute inset-y-0 right-0 flex w-full max-w-3xl flex-col bg-white transition-transform duration-300 ease-out ${
+          open ? 'translate-x-0 shadow-2xl' : 'translate-x-full'
         }`}
       >
         <header className="flex h-14 shrink-0 items-center justify-between border-b border-line px-5">

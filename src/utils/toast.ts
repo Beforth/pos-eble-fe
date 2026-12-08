@@ -2,6 +2,7 @@ export type ToastVariant = 'success' | 'danger' | 'warning' | 'info' | 'neutral'
 
 const TOAST_CONTAINER_ID = 'toast-container'
 const AUTO_DISMISS_MS = 5000
+const CENTER_DISMISS_MS = 10000
 const EXIT_MS = 300
 
 const ERROR_HINTS =
@@ -54,12 +55,15 @@ function resolveVariant(value: string | undefined, fallback: ToastVariant): Toas
   return VARIANT_ALIASES[value.toLowerCase()] ?? fallback
 }
 
-function ensureContainer(): HTMLElement | null {
-  const existing = document.getElementById(TOAST_CONTAINER_ID)
+function ensureContainer(center: boolean): HTMLElement | null {
+  const id = center ? `${TOAST_CONTAINER_ID}-center` : TOAST_CONTAINER_ID
+  const existing = document.getElementById(id)
   if (existing) return existing
   const container = document.createElement('div')
-  container.id = TOAST_CONTAINER_ID
-  container.className = 'toast-container'
+  container.id = id
+  container.className = center
+    ? 'toast-container toast-container--center'
+    : 'toast-container'
   document.body.appendChild(container)
   return container
 }
@@ -77,8 +81,11 @@ export function showToast(
   titleOrMessage: string,
   subtitleOrType?: string,
   optionalType?: string,
+  /** `top-center` is for alerts that must be noticed; it also stays longer. */
+  position?: 'top-center',
 ): void {
-  const container = ensureContainer()
+  const center = position === 'top-center'
+  const container = ensureContainer(center)
   if (!container) return
 
   const title = titleOrMessage || ''
@@ -128,7 +135,10 @@ export function showToast(
     ?.addEventListener('click', () => dismissToast(toast))
 
   container.appendChild(toast)
-  window.setTimeout(() => dismissToast(toast), AUTO_DISMISS_MS)
+  window.setTimeout(
+    () => dismissToast(toast),
+    center ? CENTER_DISMISS_MS : AUTO_DISMISS_MS,
+  )
 }
 
 export function showSuccess(message: string): void {

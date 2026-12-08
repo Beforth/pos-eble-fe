@@ -573,6 +573,11 @@ export default function ScreenDisplay() {
                       <p className="mt-0.5 opacity-90">
                         Token {ticket.displayToken ?? ticket.kotNo} · KOT #{ticket.kotNo}
                       </p>
+                      {ticket.customerName?.trim() ? (
+                        <p className="mt-0.5 break-words text-sm font-bold">
+                          Customer: {ticket.customerName.trim()}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-0.5">
                       <p className="font-mono tabular-nums">

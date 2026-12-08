@@ -158,6 +158,9 @@ export interface TaxSummary {
 // ── items ──────────────────────────────────────────────────────────────────
 
 export interface Item {
+  /** Customer-facing switches; absent on a backend that predates them. */
+  show_on_website?: boolean
+  show_on_app?: boolean
   id: EncId
   category_id: EncId | null
   category_name: string
@@ -229,6 +232,9 @@ export interface ItemAddonGroupRead extends AddonGroup {
 }
 
 export interface ItemPayload {
+  /** Customer-facing switches; absent on a backend that predates them. */
+  show_on_website?: boolean
+  show_on_app?: boolean
   category_id: EncId
   name: string
   short_code?: string

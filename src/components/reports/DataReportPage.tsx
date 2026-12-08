@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import {
+  PAYMENT_FILTER_SLUGS,
   fetchReportApi,
   type ReportCell,
   type ReportResult,
@@ -12,6 +13,7 @@ import { showToast } from '../../utils/toast'
 import {
   ColumnsMenu,
   LoadState,
+  PaymentFilter,
   ReportCard,
   ReportFilterBar,
   ReportShell,
@@ -101,6 +103,7 @@ export function DataReportPage({
   const { encryptedOutletId } = useAuth()
   const [from, setFrom] = useState(todayIso)
   const [to, setTo] = useState(todayIso)
+  const [payment, setPayment] = useState('')
   const [search, setSearch] = useState('')
   const [data, setData] = useState<ReportResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -112,7 +115,7 @@ export function DataReportPage({
     let cancelled = false
     setLoading(true)
     setError('')
-    fetchReportApi(encryptedOutletId, slug, { from, to })
+    fetchReportApi(encryptedOutletId, slug, { from, to, payment })
       .then((result) => {
         if (!cancelled) setData(result)
       })
@@ -127,7 +130,7 @@ export function DataReportPage({
     return () => {
       cancelled = true
     }
-  }, [encryptedOutletId, slug, from, to])
+  }, [encryptedOutletId, slug, from, to, payment])
 
   const columns = useMemo(
     () => (data?.columns ?? []).filter((col) => !hidden.has(col.key)),
@@ -151,7 +154,7 @@ export function DataReportPage({
 
   // The page restarts at 1 whenever the filters change, without an effect: a
   // page number is only trusted while the filters it was chosen under hold.
-  const filterKey = [slug, from, to, search].join('|')
+  const filterKey = [slug, from, to, payment, search].join('|')
   const [pageState, setPageState] = useState({ key: '', page: 1 })
   const lastPage = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1
   const currentPage = Math.min(pageState.key === filterKey ? pageState.page : 1, lastPage)
@@ -201,6 +204,16 @@ export function DataReportPage({
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>
         <SearchField value={search} onChange={setSearch} placeholder={searchPlaceholder} />
+        {PAYMENT_FILTER_SLUGS.includes(slug) ? (
+          <PaymentFilter
+            value={payment}
+            onChange={(next) => {
+              setPayment(next)
+              // Payment columns are numbered per result, so hidden ones would shift.
+              setHidden(new Set())
+            }}
+          />
+        ) : null}
         {columnsMenu ? (
           <ColumnsMenu
             options={(data?.columns ?? [])
