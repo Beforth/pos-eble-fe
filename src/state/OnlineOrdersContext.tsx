@@ -15,6 +15,7 @@ import {
 } from '../services/onlineOrderApi'
 import { listWebsiteOrdersApi, type WebsiteOrder } from '../services/websiteOrderApi'
 import { bindOrderSoundUnlock, playNewOrderSound } from '../utils/orderSound'
+import { showToast } from '../utils/toast'
 
 /** The Accept Orders screen is the one place orders are answered. */
 export const ACCEPT_ORDERS_PATH = '/online-orders/accept'
@@ -40,9 +41,9 @@ const OnlineOrdersContext = createContext<OnlineOrdersValue>({
 
 /**
  * Keeps the number of waiting online orders up to date for the header and the
- * dashboard. It never opens a pop-up or shows a toast: a new order raises a
- * counter and is answered on the Accept Orders page. The one exception is a new
- * website (delivery) order, which also plays a short chime so the counter is heard.
+ * dashboard. Orders are answered on the Accept Orders page; there is no pop-up to
+ * answer. A new website or app (delivery) order also plays a short chime and shows
+ * a top-center toast so the counter notices it.
  */
 export function OnlineOrdersProvider({ children }: { children: ReactNode }) {
   const { encryptedOutletId, token, canAccess } = useAuth()
@@ -91,8 +92,20 @@ export function OnlineOrdersProvider({ children }: { children: ReactNode }) {
     return subscribeToRail({
       outletId: encryptedOutletId,
       token,
-      onEvent: (event) => {
-        if (event === 'website_order.received') playNewOrderSound()
+      onEvent: (event, data) => {
+        if (event === 'website_order.received') {
+          playNewOrderSound()
+          // The food app and the website send the same event.
+          const order = data as Partial<WebsiteOrder> | undefined
+          showToast(
+            'New online order received',
+            [order?.reference, order?.customer_name, order?.grand_total && `₹${order.grand_total}`]
+              .filter(Boolean)
+              .join(' · '),
+            'success',
+            'top-center',
+          )
+        }
         if (RAIL_EVENTS.has(event)) refresh()
       },
     })

@@ -244,9 +244,9 @@ export function SupportAgentDrawer({ open, onClose }: SupportAgentDrawerProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Support Agent"
-        className={`absolute inset-y-0 right-0 flex flex-col overflow-hidden bg-card shadow-2xl transition-all duration-300 ease-out ${
+        className={`absolute inset-y-0 right-0 flex flex-col overflow-hidden bg-card transition-all duration-300 ease-out ${
           expanded ? 'w-full max-w-3xl' : 'w-full max-w-md'
-        } ${open ? 'translate-x-0' : 'translate-x-full'}`}
+        } ${open ? 'translate-x-0 shadow-2xl' : 'translate-x-full'}`}
         style={{
           backgroundImage:
             'radial-gradient(circle at 1px 1px, var(--color-line) 1px, transparent 0)',

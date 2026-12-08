@@ -31,6 +31,8 @@ export interface WebsiteOrder {
   id: string
   reference: string
   platform: 'website'
+  /** `takeaway` = customer collects at the outlet (no address, no delivery step). */
+  order_type: 'delivery' | 'takeaway'
   status: WebsiteOrderStatus
   customer_name: string
   customer_phone: string

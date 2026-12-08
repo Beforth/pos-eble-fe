@@ -13,24 +13,37 @@ import { listCategoriesApi, updateItemApi } from '../services/menuService'
 import { fetchCategoryItemsCached, invalidateMenuItems } from '../state/menuItemsCache'
 import type { Category, Item, ItemAvailability } from '../types/menu'
 
-type Platform = 'pos' | 'swiggy' | 'zomato'
+type Platform = 'pos' | 'website' | 'app' | 'swiggy' | 'zomato'
 
 const PLATFORM_TABS: { id: Platform; label: string }[] = [
   { id: 'pos', label: 'POS' },
+  { id: 'website', label: 'Website' },
+  { id: 'app', label: 'App' },
   { id: 'swiggy', label: 'Swiggy' },
   { id: 'zomato', label: 'Zomato' },
 ]
 
 const PLATFORM_LABEL: Record<Platform, string> = {
   pos: 'POS',
+  website: 'Website',
+  app: 'App',
   swiggy: 'Swiggy',
   zomato: 'Zomato',
 }
 
 const PLATFORM_SLUG: Record<Platform, string> = {
   pos: 'base',
+  // Website and app sell at home-delivery prices; their switches are item fields.
+  website: 'home-delivery',
+  app: 'home-delivery',
   swiggy: 'swiggy',
   zomato: 'zomato',
+}
+
+/** Platforms switched by a field on the item instead of per-channel availability. */
+const ITEM_SWITCH: Partial<Record<Platform, 'show_on_website' | 'show_on_app'>> = {
+  website: 'show_on_website',
+  app: 'show_on_app',
 }
 
 interface MenuItemRow {
@@ -39,15 +52,9 @@ interface MenuItemRow {
   shortCode: string
   price: number
   prices: Record<Platform, number>
-  availableOnPos: boolean
-  availableOnSwiggy: boolean
-  availableOnZomato: boolean
-}
-
-function getAvailable(item: MenuItemRow, platform: Platform): boolean {
-  if (platform === 'pos') return item.availableOnPos
-  if (platform === 'swiggy') return item.availableOnSwiggy
-  return item.availableOnZomato
+  available: Record<Platform, boolean>
+  /** Switched off on the home-delivery menu, which hides it from website and app. */
+  offOnDelivery: boolean
 }
 
 function Toggle({
@@ -95,12 +102,19 @@ function toRow(item: Item): MenuItemRow {
     price: priceFor('base'),
     prices: {
       pos: priceFor('base'),
+      website: priceFor('home-delivery'),
+      app: priceFor('home-delivery'),
       swiggy: priceFor('swiggy'),
       zomato: priceFor('zomato'),
     },
-    availableOnPos: avail('base'),
-    availableOnSwiggy: avail('swiggy'),
-    availableOnZomato: avail('zomato'),
+    available: {
+      pos: avail('base'),
+      website: item.show_on_website ?? true,
+      app: item.show_on_app ?? true,
+      swiggy: avail('swiggy'),
+      zomato: avail('zomato'),
+    },
+    offOnDelivery: !avail('home-delivery'),
   }
 }
 
@@ -123,6 +137,8 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
   const [search, setSearch] = useState('')
   const [activePlatforms, setActivePlatforms] = useState<Platform[]>([
     'pos',
+    'website',
+    'app',
     'swiggy',
     'zomato',
   ])
@@ -205,7 +221,50 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
     })
   }
 
+  /** Saves one item's website or app switch. */
+  async function saveItemSwitch(
+    id: string,
+    field: 'show_on_website' | 'show_on_app',
+    value: boolean,
+  ) {
+    // An older backend ignores the field, so a "saved" toggle would be a lie.
+    if (rawItems.get(id)?.[field] === undefined) {
+      throw new Error('The server needs an update before this switch works')
+    }
+    await updateItemApi(encryptedOutletId!, id, { [field]: value })
+    setRawItems((prev) => {
+      const next = new Map(prev)
+      const cached = next.get(id)
+      if (cached) next.set(id, { ...cached, [field]: value })
+      return next
+    })
+  }
+
   async function toggleItem(item: MenuItemRow, platform: Platform) {
+    const field = ITEM_SWITCH[platform]
+    if (field) {
+      const value = !item.available[platform]
+      const flip = (on: boolean) =>
+        setItems((prev) =>
+          prev.map((r) =>
+            r.id === item.id
+              ? { ...r, available: { ...r.available, [platform]: on } }
+              : r,
+          ),
+        )
+      flip(value)
+      try {
+        await saveItemSwitch(item.id, field, value)
+        invalidateMenuItems(encryptedOutletId ?? '', categoryId)
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : 'Failed to update item availability',
+        )
+        flip(!value)
+      }
+      return
+    }
+
     const slug = PLATFORM_SLUG[platform]
     const channel = channels.find((c) => c.channel_slug === slug)
     if (!channel) {
@@ -215,7 +274,7 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
 
     const raw = rawItems.get(item.id)
     const existingAvailability = raw?.availability ?? []
-    const newVal = !getAvailable(item, platform)
+    const newVal = !item.available[platform]
 
     const platformAvailability: ItemAvailability = {
       outlet_channel_id: channel.id,
@@ -235,15 +294,15 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
     ]
 
     // optimistic local flip
-    const key =
-      platform === 'pos'
-        ? 'availableOnPos'
-        : platform === 'swiggy'
-          ? 'availableOnSwiggy'
-          : 'availableOnZomato'
-    setItems((prev) =>
-      prev.map((r) => (r.id === item.id ? { ...r, [key]: newVal } : r)),
-    )
+    const flip = (value: boolean) =>
+      setItems((prev) =>
+        prev.map((r) =>
+          r.id === item.id
+            ? { ...r, available: { ...r.available, [platform]: value } }
+            : r,
+        ),
+      )
+    flip(newVal)
 
     try {
       await updateItemApi(encryptedOutletId!, item.id, { availability: merged })
@@ -260,16 +319,15 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
     } catch {
       showToast('Failed to update item availability')
       // revert
-      setItems((prev) =>
-        prev.map((r) => (r.id === item.id ? { ...r, [key]: !newVal } : r)),
-      )
+      flip(!newVal)
     }
   }
 
   async function toggleAllForCategory(platform: Platform, value: boolean) {
     const slug = PLATFORM_SLUG[platform]
     const channel = channels.find((c) => c.channel_slug === slug)
-    if (!channel) {
+    const field = ITEM_SWITCH[platform]
+    if (!field && !channel) {
       showToast(`Channel "${PLATFORM_LABEL[platform]}" not configured`)
       return
     }
@@ -282,23 +340,21 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
       return
     }
 
-    const key =
-      platform === 'pos'
-        ? 'availableOnPos'
-        : platform === 'swiggy'
-          ? 'availableOnSwiggy'
-          : 'availableOnZomato'
-
     // optimistic flip all
     const ids = new Set(affected.map((r) => r.id))
     setItems((prev) =>
-      prev.map((r) => (ids.has(r.id) ? { ...r, [key]: value } : r)),
+      prev.map((r) =>
+        ids.has(r.id)
+          ? { ...r, available: { ...r.available, [platform]: value } }
+          : r,
+      ),
     )
 
     // Sequential on purpose: parallel PATCHes lock the SQLite database.
     let failed = 0
     for (const row of affected) {
       const existing = rawItems.get(row.id)?.availability ?? []
+      const channelId = channel?.id ?? ''
       const merged: ItemAvailability[] = [
         ...existing
           .filter((a) => a.channel_slug !== slug)
@@ -308,23 +364,34 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
             channel_slug: a.channel_slug,
           })),
         {
-          outlet_channel_id: channel.id,
+          outlet_channel_id: channelId,
           is_available: value,
           channel_slug: slug,
         },
       ]
       try {
-        await updateItemApi(encryptedOutletId!, row.id, { availability: merged })
-        setRawItems((prev) => {
-          const next = new Map(prev)
-          const cached = next.get(row.id)
-          if (cached) next.set(row.id, { ...cached, availability: merged })
-          return next
-        })
+        if (field) {
+          await saveItemSwitch(row.id, field, value)
+        } else {
+          await updateItemApi(encryptedOutletId!, row.id, { availability: merged })
+          setRawItems((prev) => {
+            const next = new Map(prev)
+            const cached = next.get(row.id)
+            if (cached) next.set(row.id, { ...cached, availability: merged })
+            return next
+          })
+        }
       } catch {
         failed++
         setItems((prev) =>
-          prev.map((r) => (r.id === row.id ? { ...r, [key]: !value } : r)),
+          prev.map((r) =>
+            r.id === row.id
+              ? {
+                  ...r,
+                  available: { ...r.available, [platform]: row.available[platform] },
+                }
+              : r,
+          ),
         )
       }
     }
@@ -345,17 +412,20 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
   const categoryStats = useMemo(() => {
     const stats: Record<Platform, { on: number; total: number }> = {
       pos: { on: 0, total: filtered.length },
+      website: { on: 0, total: filtered.length },
+      app: { on: 0, total: filtered.length },
       swiggy: { on: 0, total: filtered.length },
       zomato: { on: 0, total: filtered.length },
     }
     for (const row of filtered) {
-      if (getAvailable(row, 'pos')) stats.pos.on++
-      if (getAvailable(row, 'swiggy')) stats.swiggy.on++
-      if (getAvailable(row, 'zomato')) stats.zomato.on++
+      for (const { id } of PLATFORM_TABS) {
+        if (row.available[id]) stats[id].on++
+      }
     }
     return stats
   }, [filtered])
 
+  // Columns follow PLATFORM_TABS order, however the chips were toggled.
   const gridCols = `minmax(0,1fr) ${activePlatforms.map(() => '6.5rem').join(' ')}`
 
   const content = (
@@ -504,14 +574,12 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
             style={{ gridTemplateColumns: gridCols }}
           >
             <span>Item</span>
-            {activePlatforms.includes('pos') && (
-              <span className="text-center">POS</span>
-            )}
-            {activePlatforms.includes('swiggy') && (
-              <span className="text-center">Swiggy</span>
-            )}
-            {activePlatforms.includes('zomato') && (
-              <span className="text-center">Zomato</span>
+            {PLATFORM_TABS.filter((tab) => activePlatforms.includes(tab.id)).map(
+              (tab) => (
+                <span key={tab.id} className="text-center">
+                  {tab.label}
+                </span>
+              ),
             )}
           </div>
 
@@ -557,13 +625,18 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
                       className="flex flex-col items-center gap-1"
                     >
                       <Toggle
-                        checked={getAvailable(item, tab.id)}
+                        checked={item.available[tab.id]}
                         onToggle={() => toggleItem(item, tab.id)}
                         label={`Toggle ${item.name} on ${tab.label}`}
                       />
                       <span className="text-[11px] text-muted">
                         ₹{Number(item.prices[tab.id].toFixed(2))}
                       </span>
+                      {ITEM_SWITCH[tab.id] && item.offOnDelivery ? (
+                        <span className="text-center text-[10px] leading-tight text-primary">
+                          Off in delivery menu
+                        </span>
+                      ) : null}
                     </div>
                   ))}
                 </div>

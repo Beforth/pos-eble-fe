@@ -124,8 +124,22 @@ const PATH_URL_NAMES: Record<string, ScreenGate> = {
   '/menu/discounts': 'menu-discounts',
   '/menu': 'menu-discounts',
   '/configuration/customers': 'customer-list',
-  '/screens': 'screen-list',
+  // Kitchen Screens open with the live KOT right (read-only on the backend).
+  '/screens': { codename: 'accounts.pos_kot_live_view' },
   '/reports/day-end-summary': 'day-end-list',
+}
+
+/**
+ * A kitchen login: the live KOT right without billing, captain or admin rights.
+ * It is held on Kitchen Screens, which has no sidebar (see `ProtectedRoute`).
+ */
+export function isKitchenOnly(permissions: string[]): boolean {
+  return (
+    permissions.includes('accounts.pos_kot_live_view') &&
+    !permissions.includes(OUTLET_GATE_PERMISSION) &&
+    !permissions.includes(BILLING_RIGHT_CODENAME) &&
+    !permissions.includes(CAPTAIN_ORDER_CODENAME)
+  )
 }
 
 /**
@@ -156,6 +170,7 @@ export function homePathFor(
   }
   // A plain biller (billing user) goes straight to the billing screen.
   if (permissions.includes(BILLING_RIGHT_CODENAME)) return '/billing'
+  if (isKitchenOnly(permissions)) return '/screens'
   return '/profile'
 }
 

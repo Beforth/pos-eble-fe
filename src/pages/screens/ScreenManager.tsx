@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { showToast } from '../../utils/toast'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, MonitorSmartphone, Plus } from 'lucide-react'
+import { ArrowLeft, LogOut, MonitorSmartphone, Plus } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { BrandLogo } from '../../components/brand/BrandLogo'
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal'
@@ -19,7 +19,8 @@ import { brand } from '../../theme/brand'
 
 export default function ScreenManager() {
   const navigate = useNavigate()
-  const { encryptedOutletId } = useAuth()
+  const { encryptedOutletId, canAccess, logout } = useAuth()
+  const canBill = canAccess('/billing')
   const [screens, setScreens] = useState<KotScreen[]>([])
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
@@ -111,11 +112,15 @@ export default function ScreenManager() {
         </div>
         <button
           type="button"
-          onClick={() => navigate('/billing')}
+          onClick={() => {
+            if (canBill) return navigate('/billing')
+            logout()
+            navigate('/login', { replace: true })
+          }}
           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-page"
         >
-          <ArrowLeft size={15} />
-          Back to billing
+          {canBill ? <ArrowLeft size={15} /> : <LogOut size={15} />}
+          {canBill ? 'Back to billing' : 'Log out'}
         </button>
       </header>
 

@@ -37,6 +37,7 @@ import {
   isCaptainOnly,
   isCashierRestrictedPath,
   isCashierUser,
+  isKitchenOnly,
   resolveRequiredCodename,
 } from './routePermissions'
 
@@ -269,6 +270,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // A captain is denied the billing right, so the floor plan in captain mode
     // is the only screen that suits them — branch out before the list below.
     if (isCaptainOnly(permissions)) return CAPTAIN_TABLE_VIEW_PATH
+    if (isKitchenOnly(permissions)) return '/screens'
     // A cashier works from the order list, not the floor plan. canAccess is the
     // guard: `/all-orders` is a billing screen, so a cashier stripped of the
     // billing right must not be sent somewhere ProtectedRoute would refuse.
@@ -373,8 +375,15 @@ export function useAuth(): AuthContextValue {
 
 /** Redirects unauthenticated visitors to /login, preserving origin. */
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated, permissionsReady, canAccess, requiredPermission, homePath, user } =
-    useAuth()
+  const {
+    isAuthenticated,
+    permissionsReady,
+    canAccess,
+    requiredPermission,
+    homePath,
+    user,
+    permissions,
+  } = useAuth()
   const location = useLocation()
   const notifiedRef = useRef<string | null>(null)
 
@@ -409,6 +418,10 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
         <span className="text-sm">Checking permissions…</span>
       </div>
     )
+  }
+  // A kitchen login stays on Kitchen Screens, including from `/profile` and `/kot`.
+  if (isKitchenOnly(permissions) && !/^\/screens(\/|$)/.test(location.pathname)) {
+    return <Navigate to="/screens" replace />
   }
   if (!allowed) {
     return <Navigate to={homePath()} replace />

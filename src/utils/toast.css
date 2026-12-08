@@ -43,6 +43,34 @@
   }
 }
 
+/* Top-center alerts (new online order): slide down instead of in from the right. */
+/* Two classes so \`top\` also beats the desktop media query above. */
+.toast-container.toast-container--center {
+  top: 12px;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+}
+/* Two classes deep so it wins over the variant colours below: a themed card, not a green fill. */
+.toast-container--center .toast {
+  min-width: min(340px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  background: var(--color-card, #ffffff);
+  border: 1px solid var(--color-primary, #ff0917);
+  color: var(--color-ink, #334155);
+  animation-name: toast-drop;
+}
+.toast-container--center .toast__icon {
+  color: var(--color-primary, #ff0917);
+  background: color-mix(in srgb, var(--color-primary, #ff0917) 10%, transparent);
+  border-radius: 999px;
+  padding: 8px;
+}
+.toast-container--center .toast__msg div { font-weight: 400; color: var(--color-muted, #64748b); }
+.toast-container--center .toast--hidden { transform: translateY(-20%); }
+@keyframes toast-drop { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: translateY(0); } }
+
 /* ── Toasts ───────────────────────────────────────────────────────────────── */
 
 .toast {

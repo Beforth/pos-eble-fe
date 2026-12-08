@@ -80,6 +80,7 @@ import {
   updateKotApi,
 } from '../../services/orderService'
 import { isServerBackedKotId } from '../../utils/kotListStore'
+import { billingUrlForOrder } from '../../utils/billingLinks'
 import {
   getItemInitials,
   itemNameMatchesQuery,
@@ -739,24 +740,35 @@ export default function Billing() {
       if (cancelled) return
 
       let ticket = loadAllKotTickets().find((row) => row.id === id) ?? null
-      if (!ticket) {
+      // The cached copy may predate the bill being settled, so ask the server.
+      if (!ticket || isServerBackedKotId(id)) {
         try {
           const dto = await getKotApi(encryptedOutletId!, id)
           if (cancelled) return
           ticket = kotEventToTicket(dto)
           setKotTickets(upsertKotTicketFromServer(ticket))
         } catch (error) {
-          if (!cancelled) {
-            showToast(
-              error instanceof Error
-                ? error.message
-                : 'Could not open KOT in billing',
-            )
+          if (!ticket) {
+            if (!cancelled) {
+              showToast(
+                error instanceof Error
+                  ? error.message
+                  : 'Could not open KOT in billing',
+              )
+            }
+            return
           }
-          return
         }
       }
       if (cancelled || !ticket) return
+
+      // A ticket on a settled bill reopens that bill, so "It's Paid" shows as
+      // saved and saving again cannot record the sale twice.
+      if (ticket.billed && ticket.orderId) {
+        setKotViewOpen(false)
+        navigate(billingUrlForOrder(ticket.orderId), { replace: true })
+        return
+      }
 
       // A ticket on a paid bill is not pinned (it would be billed twice); its
       // items are loaded into the cart so the cashier can see — and re-order —

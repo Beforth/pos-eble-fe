@@ -468,8 +468,8 @@ export function WebsiteOrderCard({
           <Badge variant="primary" size="md">
             Website
           </Badge>
-          <Badge variant="neutral" size="md">
-            Delivery
+          <Badge variant={order.order_type === 'takeaway' ? 'primary' : 'neutral'} size="md">
+            {order.order_type === 'takeaway' ? 'Takeaway' : 'Delivery'}
           </Badge>
           <Badge
             variant={
@@ -585,7 +585,7 @@ export function WebsiteOrderCard({
             order.status === 'ready' ||
             order.status === 'out_for_delivery') && (
             <div className="!mt-auto flex justify-end gap-2 pt-2">
-              {order.status !== 'out_for_delivery' && (
+              {order.order_type !== 'takeaway' && order.status !== 'out_for_delivery' && (
                 <button
                   type="button"
                   onClick={() => onOutForDelivery(order)}
@@ -604,7 +604,7 @@ export function WebsiteOrderCard({
                   className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                  Delivered
+                  {order.order_type === 'takeaway' ? 'Collected' : 'Delivered'}
                 </button>
               )}
             </div>

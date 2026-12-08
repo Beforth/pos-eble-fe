@@ -127,8 +127,8 @@ export function StoreStatusDrawer({ open, onClose }: StoreStatusDrawerProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="store-status-title"
-        className={`absolute inset-y-0 right-0 flex w-full max-w-xl flex-col rounded-l-2xl bg-card shadow-2xl transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : 'translate-x-full'
+        className={`absolute inset-y-0 right-0 flex w-full max-w-xl flex-col rounded-l-2xl bg-card transition-transform duration-300 ease-out ${
+          open ? 'translate-x-0 shadow-2xl' : 'translate-x-full'
         }`}
       >
         <header className="flex h-16 shrink-0 items-center justify-between border-b border-line px-4">

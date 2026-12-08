@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import {
   LoadState,
+  PaymentFilter,
   ReportCard,
   ReportFilterBar,
   ReportShell,
@@ -39,6 +40,7 @@ export default function EmployeeSummaryReport() {
   const { encryptedOutletId, user } = useAuth()
   const [from, setFrom] = useState(todayIso)
   const [to, setTo] = useState(todayIso)
+  const [payment, setPayment] = useState('')
   const [data, setData] = useState<EmployeeSummaryResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -48,7 +50,7 @@ export default function EmployeeSummaryReport() {
     let cancelled = false
     setLoading(true)
     setError('')
-    fetchEmployeeSummaryApi(encryptedOutletId, { from, to })
+    fetchEmployeeSummaryApi(encryptedOutletId, { from, to, payment })
       .then((result) => {
         if (!cancelled) setData(result)
       })
@@ -63,7 +65,7 @@ export default function EmployeeSummaryReport() {
     return () => {
       cancelled = true
     }
-  }, [encryptedOutletId, from, to])
+  }, [encryptedOutletId, from, to, payment])
 
   function setRange(nextFrom: string, nextTo: string) {
     setFrom(nextFrom)
@@ -98,7 +100,9 @@ export default function EmployeeSummaryReport() {
           .join(' · ') || undefined,
       )}
     >
-      <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv} />
+      <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>
+        <PaymentFilter value={payment} onChange={setPayment} />
+      </ReportFilterBar>
 
       {loading && !data ? (
         <LoadState loading error="" />

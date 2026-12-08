@@ -133,8 +133,8 @@ export function OnlineOrderActivityDrawer({
         aria-label={
           order ? `Order activity #${order.orderNo}` : 'Online order activity'
         }
-        className={`absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-card shadow-2xl transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : 'translate-x-full'
+        className={`absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-card transition-transform duration-300 ease-out ${
+          open ? 'translate-x-0 shadow-2xl' : 'translate-x-full'
         }`}
       >
         <header className="flex h-14 shrink-0 items-center justify-between border-b border-line px-5">

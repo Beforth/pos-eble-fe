@@ -330,7 +330,7 @@ export default function SuppliersThirdParty() {
   }
 
   return (
-    <InventoryPageShell activeItem="suppliers-third-party">
+    <InventoryPageShell activeItem="suppliers">
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-bold text-ink">
