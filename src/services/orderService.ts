@@ -1256,7 +1256,7 @@ function kotTableNoFallback(orderType: KotOrderType | undefined): string {
     case 'DELIVERY':
       return 'Delivery'
     case 'PICK UP':
-      return 'Pick Up'
+      return 'Parcel'
     case 'OTHER':
       return 'Other'
     case 'DINE IN':

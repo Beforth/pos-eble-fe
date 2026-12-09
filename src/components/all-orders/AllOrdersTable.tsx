@@ -1,5 +1,5 @@
 import type { ReactNode, SVGProps } from 'react'
-import { Banknote, Eye, Pencil, ReceiptText, Search, ShoppingCart } from 'lucide-react'
+import { Banknote, Eye, Pencil, ReceiptText, Search, ShoppingCart, X } from 'lucide-react'
 import type { AllOrderRow, OrderStatus } from '../../mocks/allOrdersData'
 import { formatINR } from '../../utils/format'
 import { Badge, type BadgeVariant } from '../common/Badge'
@@ -47,6 +47,7 @@ interface AllOrdersTableProps {
   onEdit?: (row: AllOrderRow) => void
   onChangePayment?: (row: AllOrderRow) => void
   onSettleDue?: (row: AllOrderRow) => void
+  onCancel?: (row: AllOrderRow) => void
   onOpenInBilling?: (row: AllOrderRow) => void
 }
 
@@ -82,6 +83,7 @@ export function AllOrdersTable({
   onEdit,
   onChangePayment,
   onSettleDue,
+  onCancel,
   onOpenInBilling,
 }: AllOrdersTableProps) {
   const { sortKey, sortDir, toggleSort, visible } = useListQuery(
@@ -281,6 +283,11 @@ export function AllOrdersTable({
               onClick={() => onChangePayment(row)}
             >
               <ChangePaymentIcon width={13} height={13} />
+            </ActionButton>
+          )}
+          {onCancel && row.status !== 'Cancelled' && (
+            <ActionButton label="Cancel Order" onClick={() => onCancel(row)}>
+              <X size={13} />
             </ActionButton>
           )}
           {onSettleDue && (row.balanceDue ?? 0) > 0 && (

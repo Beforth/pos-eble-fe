@@ -237,7 +237,7 @@ export function BillingOrdersTable({
             >
               <CreditCard size={15} />
             </IconAction>
-            {isUnpaid(row.status) ? (
+            {row.status !== 'Cancelled' ? (
               <IconAction label="Cancel order" onClick={() => onCancel(row)}>
                 <X size={15} />
               </IconAction>

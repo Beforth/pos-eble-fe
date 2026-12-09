@@ -33,6 +33,7 @@ import type { SpecialNote, TaxSummary } from '../../types/menu'
 import { useAuth } from '../../auth/AuthContext'
 import { listSpecialNotesApi } from '../../services/menuService'
 import { SelectDropdown } from '../common/SelectDropdown'
+import { DraggablePopup } from '../common/DraggablePopup'
 import { TooltipWrapper } from '../common/TooltipWrapper'
 import {
   matchSpecialNoteId,
@@ -957,15 +958,11 @@ export function BillPanel({
       </div>
 
       {customerFormOpen ? (
-        <div className="min-h-0 flex-1 overflow-y-auto border-b border-line bg-page/40 px-3 py-3">
-          <div className="rounded-xl border border-line bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-            <div className="mb-3 flex items-start justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold text-ink">Customer details</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-                  Required for Due payment — all fields marked with * are compulsory
-                </p>
-              </div>
+        <DraggablePopup
+          title="Customer details"
+          subtitle="Required for Due payment — all fields marked with * are compulsory"
+          onClose={() => onCustomerFormOpenChange(false)}
+          actions={
               <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-line bg-page p-0.5">
                 <button
                   type="button"
@@ -1011,8 +1008,8 @@ export function BillPanel({
                   <Trash2 size={14} />
                 </button>
               </div>
-            </div>
-
+          }
+        >
             <div className="space-y-3">
               <label className="block">
                 <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted">
@@ -1098,9 +1095,9 @@ export function BillPanel({
                 Please fill all compulsory fields marked with *
               </p>
             )}
-          </div>
-        </div>
-      ) : (
+        </DraggablePopup>
+      ) : null}
+
         <>
           <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2 border-b border-line bg-page px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
             <span>Items</span>
@@ -1331,7 +1328,6 @@ export function BillPanel({
             )}
           </div>
         </>
-      )}
 
       {/* Settlement dropdown panel */}
       <div className="relative border-t border-line bg-white">

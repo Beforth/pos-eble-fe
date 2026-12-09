@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { type KotTicket } from '../../mocks/kotViewData'
 
@@ -6,6 +6,10 @@ interface KOTPrintTemplateProps {
   ticket: KotTicket
   /** When true, triggers print immediately and closes after printing. */
   autoPrint?: boolean
+  /** Menu item ids that print on their own separate KOT slip (e.g. Chaat). */
+  separateItemIds?: Set<string>
+  /** Heading shown on the separate slip. */
+  separateLabel?: string
   onClose: () => void
 }
 
@@ -31,30 +35,63 @@ function Divider({ dashed = false }: { dashed?: boolean }) {
   )
 }
 
-export function KOTPrintTemplate({ ticket, autoPrint = false, onClose }: KOTPrintTemplateProps) {
-  const handlePrint = () => window.print()
-
-  useEffect(() => {
-    if (!autoPrint) return
-    const timer = window.setTimeout(() => window.print(), 80)
-    const handleAfterPrint = () => onClose()
-    window.addEventListener('afterprint', handleAfterPrint)
-    return () => {
-      window.clearTimeout(timer)
-      window.removeEventListener('afterprint', handleAfterPrint)
-    }
-  }, [autoPrint, onClose])
-
+export function KOTPrintTemplate({
+  ticket,
+  autoPrint = false,
+  separateItemIds,
+  separateLabel,
+  onClose,
+}: KOTPrintTemplateProps) {
   const orderTypeLabel =
     ticket.orderType === 'dine-in'
       ? 'Dine-In'
       : ticket.orderType === 'delivery'
         ? 'Delivery'
         : ticket.orderType === 'pick-up'
-          ? 'Pick-Up'
+          ? 'Parcel'
           : 'Other'
 
-  const totalQty = ticket.items.reduce((sum, i) => sum + i.qty, 0)
+  // Separate-KOT items (e.g. Chaat) print on their own slip; the rest stay together.
+  const sepItems = ticket.items.filter((i) => i.itemId && separateItemIds?.has(i.itemId))
+  const restItems = ticket.items.filter((i) => !(i.itemId && separateItemIds?.has(i.itemId)))
+  const slips = [
+    ...(restItems.length > 0 || sepItems.length === 0
+      ? [{ key: 'main', label: '', items: restItems }]
+      : []),
+    ...(sepItems.length > 0
+      ? [{ key: 'sep', label: separateLabel ?? '', items: sepItems }]
+      : []),
+  ].map((s) => ({ ...s, totalQty: s.items.reduce((sum, i) => sum + i.qty, 0) }))
+
+  // Each slip is its own print job (own cut): print slip 0, then on afterprint slip 1, ...
+  // (browsers only paginate the first page of the absolutely-positioned ticket).
+  const [printing, setPrinting] = useState(autoPrint)
+  const [activeIdx, setActiveIdx] = useState(0)
+  const last = slips.length - 1
+
+  useEffect(() => {
+    if (!printing) return
+    const timer = window.setTimeout(() => window.print(), 80)
+    const handleAfterPrint = () => {
+      if (activeIdx < last) {
+        setActiveIdx(activeIdx + 1)
+        return
+      }
+      setPrinting(false)
+      setActiveIdx(0)
+      if (autoPrint) onClose()
+    }
+    window.addEventListener('afterprint', handleAfterPrint)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('afterprint', handleAfterPrint)
+    }
+  }, [printing, activeIdx, last, autoPrint, onClose])
+
+  const handlePrint = () => {
+    setActiveIdx(0)
+    setPrinting(true)
+  }
 
   return (
     <div
@@ -111,6 +148,9 @@ export function KOTPrintTemplate({ ticket, autoPrint = false, onClose }: KOTPrin
           .no-print {
             display: none !important;
           }
+          .kot-slip[data-hidden='true'] {
+            display: none !important;
+          }
         }
       `}</style>
 
@@ -126,9 +166,19 @@ export function KOTPrintTemplate({ ticket, autoPrint = false, onClose }: KOTPrin
         </button>
       )}
 
-      <div id="kot-ticket" style={ticketStyle}>
+      <div id="kot-ticket" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {slips.map((slip, idx) => (
+      <div
+        key={slip.key}
+        className="kot-slip"
+        data-hidden={printing && idx !== activeIdx ? 'true' : 'false'}
+        style={ticketStyle}
+      >
         <div style={{ textAlign: 'center', marginBottom: 1 }}>
           <div style={kotLabelStyle}>KITCHEN ORDER TICKET</div>
+          {slip.label ? (
+            <div style={{ ...kotLabelStyle, fontSize: 18, marginTop: 0 }}>{slip.label}</div>
+          ) : null}
         </div>
 
         <Divider />
@@ -176,7 +226,7 @@ export function KOTPrintTemplate({ ticket, autoPrint = false, onClose }: KOTPrin
             </tr>
           </thead>
           <tbody>
-            {ticket.items.map((item) => (
+            {slip.items.map((item) => (
               <React.Fragment key={item.id}>
                 <tr>
                   <td style={itemNameStyle}>{item.name}</td>
@@ -206,8 +256,10 @@ export function KOTPrintTemplate({ ticket, autoPrint = false, onClose }: KOTPrin
         <Divider />
 
         <div style={{ textAlign: 'center', fontSize: 15 }}>
-          Total Items: {totalQty}
+          Total Items: {slip.totalQty}
         </div>
+      </div>
+      ))}
       </div>
 
       {!autoPrint && (
