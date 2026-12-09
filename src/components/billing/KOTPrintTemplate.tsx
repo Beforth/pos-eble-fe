@@ -183,9 +183,15 @@ export function KOTPrintTemplate({
 
         <Divider />
 
+        {ticket.customerName?.trim() ? (
+          <div style={rowStyle}>
+            <span>Customer:</span>
+            <span style={boldStyle}>{ticket.customerName.trim()}</span>
+          </div>
+        ) : null}
         <div style={rowStyle}>
           <span>KOT No:</span>
-          <span style={boldStyle}>#{ticket.kotNo}</span>
+          <span style={boldStyle}>{ticket.kotNo}</span>
         </div>
         <div style={rowStyle}>
           <span>Order Type:</span>
@@ -205,12 +211,6 @@ export function KOTPrintTemplate({
             <span>{ticket.persons}</span>
           </div>
         )}
-        {ticket.customerName?.trim() ? (
-          <div style={rowStyle}>
-            <span>Customer:</span>
-            <span style={boldStyle}>{ticket.customerName.trim()}</span>
-          </div>
-        ) : null}
         <div style={rowStyle}>
           <span>Date/Time:</span>
           <span>{formatDateTime(new Date(ticket.createdAt))}</span>

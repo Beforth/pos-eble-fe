@@ -83,6 +83,8 @@ export function showToast(
   optionalType?: string,
   /** `top-center` is for alerts that must be noticed; it also stays longer. */
   position?: 'top-center',
+  /** Makes the whole toast clickable (the toast closes after the click). */
+  onClick?: () => void,
 ): void {
   const center = position === 'top-center'
   const container = ensureContainer(center)
@@ -133,6 +135,15 @@ export function showToast(
   toast
     .querySelector<HTMLButtonElement>('.toast__dismiss')
     ?.addEventListener('click', () => dismissToast(toast))
+
+  if (onClick) {
+    toast.classList.add('toast--clickable')
+    toast.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).closest('.toast__dismiss')) return
+      dismissToast(toast)
+      onClick()
+    })
+  }
 
   container.appendChild(toast)
   window.setTimeout(

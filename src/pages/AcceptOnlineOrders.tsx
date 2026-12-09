@@ -45,6 +45,7 @@ const PLATFORMS: Array<{ id: string; label: string }> = [
   { id: 'zomato', label: 'Zomato' },
   { id: 'swiggy', label: 'Swiggy' },
   { id: 'website', label: 'Website' },
+  { id: 'app', label: 'App' },
 ]
 
 /** Wera orders and first-party website orders share one queue; the data stays separate. */
@@ -114,8 +115,9 @@ export default function AcceptOnlineOrders() {
     }
     let cancelled = false
     const statuses = TABS.find((t) => t.id === tab)?.statuses ?? []
-    const wantWera = platform !== 'website'
-    const wantWebsite = platform === '' || platform === 'website'
+    const ownChannel = platform === 'website' || platform === 'app'
+    const wantWera = !ownChannel
+    const wantWebsite = platform === '' || ownChannel
     const empty = { results: [], counts: { received: 0, in_progress: 0, closed: 0 } }
     Promise.allSettled([
       wantWera
@@ -149,7 +151,9 @@ export default function AcceptOnlineOrders() {
         const webData = website.status === 'fulfilled' ? website.value : null
         const rows: Row[] = [
           ...(weraData?.results ?? []).map((order): Row => ({ source: 'wera', order })),
-          ...(webData?.results ?? []).map((order): Row => ({ source: 'website', order })),
+          ...(webData?.results ?? [])
+            .filter((order) => !ownChannel || order.platform === platform)
+            .map((order): Row => ({ source: 'website', order })),
         ].sort(
           (a, b) => Date.parse(b.order.received_at) - Date.parse(a.order.received_at),
         )

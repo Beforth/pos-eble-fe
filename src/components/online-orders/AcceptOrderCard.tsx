@@ -457,7 +457,7 @@ export function WebsiteOrderCard({
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-ink">
-              Website #{order.reference}
+              {order.platform === 'app' ? 'App' : 'Website'} #{order.reference}
             </p>
             <p className="text-xs text-muted">
               Received {clock(order.received_at)} · {waited(order.received_at, now)}
@@ -466,7 +466,7 @@ export function WebsiteOrderCard({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="primary" size="md">
-            Website
+            {order.platform === 'app' ? 'App' : 'Website'}
           </Badge>
           <Badge variant={order.order_type === 'takeaway' ? 'primary' : 'neutral'} size="md">
             {order.order_type === 'takeaway' ? 'Takeaway' : 'Delivery'}

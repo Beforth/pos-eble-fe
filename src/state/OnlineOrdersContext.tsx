@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { subscribeToRail } from '../services/liveRailClient'
 import {
@@ -19,6 +20,9 @@ import { showToast } from '../utils/toast'
 
 /** The Accept Orders screen is the one place orders are answered. */
 export const ACCEPT_ORDERS_PATH = '/online-orders/accept'
+
+/** Billing screens listen for this to open their Online Orders panel in place. */
+export const OPEN_ONLINE_ORDERS_EVENT = 'pos:open-online-orders'
 
 const POLL_MS = 30_000
 const RAIL_EVENTS = new Set([
@@ -47,6 +51,7 @@ const OnlineOrdersContext = createContext<OnlineOrdersValue>({
  */
 export function OnlineOrdersProvider({ children }: { children: ReactNode }) {
   const { encryptedOutletId, token, canAccess } = useAuth()
+  const navigate = useNavigate()
   const [pending, setPending] = useState<Array<OnlineOrder | WebsiteOrder>>([])
   const [reload, setReload] = useState(0)
   const allowed = canAccess(ACCEPT_ORDERS_PATH)
@@ -104,12 +109,23 @@ export function OnlineOrdersProvider({ children }: { children: ReactNode }) {
               .join(' · '),
             'success',
             'top-center',
+            () => {
+              // On a billing screen the panel opens over the open bill; anywhere
+              // else the cashier goes to the Accept Orders page.
+              const request = new CustomEvent(OPEN_ONLINE_ORDERS_EVENT, {
+                detail: { handled: false },
+              })
+              window.dispatchEvent(request)
+              if (!(request.detail as { handled: boolean }).handled) {
+                navigate(ACCEPT_ORDERS_PATH)
+              }
+            },
           )
         }
         if (RAIL_EVENTS.has(event)) refresh()
       },
     })
-  }, [active, encryptedOutletId, token, refresh])
+  }, [active, encryptedOutletId, token, refresh, navigate])
 
   // Sound is allowed only after the first click or key press; listen for it while signed in.
   useEffect(() => {

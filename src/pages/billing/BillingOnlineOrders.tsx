@@ -5,6 +5,8 @@ import {
   Bike,
   ChevronLeft,
   Eye,
+  Globe,
+  Smartphone,
   Headset,
   LayoutGrid,
   Loader2,
@@ -18,6 +20,8 @@ import { AggregatorLogo, type AggregatorName } from '../../components/common/Agg
 import { AggregatorHelpCenterModal } from '../../components/online-orders/AggregatorHelpCenterModal'
 import { subscribeToRail } from '../../services/liveRailClient'
 import { listOnlineOrdersApi, type OnlineOrder } from '../../services/onlineOrderApi'
+import { listWebsiteOrdersApi } from '../../services/websiteOrderApi'
+import { websiteAsOnlineOrder } from '../../utils/websiteAsOnlineOrder'
 import { brand } from '../../theme/brand'
 import { formatINR } from '../../utils/format'
 import { useNewOrder } from '../../state/useNewOrder'
@@ -28,12 +32,19 @@ type SortKey = 'latest' | 'oldest'
 type Panel = 'details' | 'delivery'
 
 const POLL_MS = 30_000
-const RAIL_EVENTS = new Set(['online_order.received', 'online_order.updated'])
+const RAIL_EVENTS = new Set([
+  'online_order.received',
+  'online_order.updated',
+  'website_order.received',
+  'website_order.updated',
+])
 
 const PLATFORM_TABS: { value: string; label: string }[] = [
   { value: '', label: 'All' },
   { value: 'zomato', label: 'Zomato' },
   { value: 'swiggy', label: 'Swiggy' },
+{ value: 'website', label: 'Website' },
+{ value: 'app', label: 'App' },
 ]
 
 const STATUS_STYLE: Record<
@@ -107,6 +118,11 @@ function placedAt(order: OnlineOrder): { time: number; text: string } {
   }
 }
 
+/** Our own website and food app, as opposed to an aggregator. */
+function isOwnChannel(platform: string): boolean {
+  return platform === 'website' || platform === 'app'
+}
+
 function platformName(platform: string): AggregatorName | null {
   const key = platform.toLowerCase()
   if (key === 'zomato') return 'Zomato'
@@ -138,8 +154,21 @@ export default function BillingOnlineOrders() {
       if (!encryptedOutletId) return
       if (!quiet) setLoading(true)
       try {
-        const result = await listOnlineOrdersApi(encryptedOutletId)
-        setOrders(result.results)
+        // Aggregators and the website / food app are separate sources; one
+        // being down must not hide the other.
+        const [wera, website] = await Promise.allSettled([
+          listOnlineOrdersApi(encryptedOutletId),
+          listWebsiteOrdersApi(encryptedOutletId),
+        ])
+        if (wera.status === 'rejected' && website.status === 'rejected') {
+          throw wera.reason
+        }
+        setOrders([
+          ...(wera.status === 'fulfilled' ? wera.value.results : []),
+          ...(website.status === 'fulfilled'
+            ? website.value.results.map(websiteAsOnlineOrder)
+            : []),
+        ])
       } catch (error) {
         if (!quiet) {
           showToast(error instanceof Error ? error.message : 'Failed to load online orders')
@@ -299,6 +328,10 @@ export default function BillingOnlineOrders() {
                 >
                   {logo ? (
                     <AggregatorLogo name={logo} size="sm" />
+                  ) : tab.value === 'website' ? (
+                    <Globe size={16} />
+                  ) : tab.value === 'app' ? (
+                    <Smartphone size={16} />
                   ) : (
                     <LayoutGrid size={16} />
                   )}
@@ -474,7 +507,7 @@ export default function BillingOnlineOrders() {
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
                       <div>
                         <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
-                          Total · {order.payment_mode === 'cash' ? 'Cash' : 'Online'}
+                          Total{isOwnChannel(order.platform) ? '' : ` · ${order.payment_mode === 'cash' ? 'Cash' : 'Online'}`}
                         </p>
                         <p className="text-xl font-bold tabular-nums text-ink">
                           {formatINR(Number(order.net_amount), 2)}
@@ -507,6 +540,7 @@ export default function BillingOnlineOrders() {
                           <Bike size={14} />
                           Delivery Status
                         </button>
+                        {isOwnChannel(order.platform) ? null : (
                         <button
                           type="button"
                           onClick={() => setHelpOpen(true)}
@@ -516,6 +550,7 @@ export default function BillingOnlineOrders() {
                         >
                           <Headset size={15} />
                         </button>
+                        )}
                       </div>
                     </div>
                   </div>

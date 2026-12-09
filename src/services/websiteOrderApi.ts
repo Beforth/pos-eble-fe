@@ -30,7 +30,8 @@ export interface WebsiteOrderItem {
 export interface WebsiteOrder {
   id: string
   reference: string
-  platform: 'website'
+  /** Where the guest ordered: the website or the food app. */
+  platform: 'website' | 'app'
   /** `takeaway` = customer collects at the outlet (no address, no delivery step). */
   order_type: 'delivery' | 'takeaway'
   status: WebsiteOrderStatus

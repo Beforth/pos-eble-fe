@@ -7,6 +7,7 @@ import {
   ChefHat,
   ChevronDown,
   ConciergeBell,
+  Globe,
   CookingPot,
   Armchair,
   Grid2x2,
@@ -37,6 +38,12 @@ import { BrandLogo } from '../brand/BrandLogo'
 import { HoldIcon } from '../icons/HoldIcon'
 import { InstallAppButton } from '../common/InstallAppButton'
 import { BillingNotificationsDrawer } from './BillingNotificationsDrawer'
+import { OnlineOrdersDrawer } from './OnlineOrdersDrawer'
+import {
+  ACCEPT_ORDERS_PATH,
+  OPEN_ONLINE_ORDERS_EVENT,
+  useOnlineOrders,
+} from '../../state/OnlineOrdersContext'
 import { useNotifications } from '../../state/NotificationsContext'
 import { HoldDrawer } from './HoldDrawer'
 import { RecentOrdersDrawer } from './RecentOrdersDrawer'
@@ -85,6 +92,18 @@ export function BillingHeader({
   const [holdOpen, setHoldOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const { unreadCount } = useNotifications()
+  const { pending: pendingOnlineOrders } = useOnlineOrders()
+  const [onlineOrdersOpen, setOnlineOrdersOpen] = useState(false)
+
+  // The new-online-order toast opens this panel when it is clicked on a billing screen.
+  useEffect(() => {
+    const open = (event: Event) => {
+      ;(event as CustomEvent<{ handled: boolean }>).detail.handled = true
+      setOnlineOrdersOpen(true)
+    }
+    window.addEventListener(OPEN_ONLINE_ORDERS_EVENT, open)
+    return () => window.removeEventListener(OPEN_ONLINE_ORDERS_EVENT, open)
+  }, [])
   const [reportsOpen, setReportsOpen] = useState(() =>
     pathname.startsWith(BILLING_REPORTS_PATH),
   )
@@ -180,6 +199,19 @@ export function BillingHeader({
                     },
                   ]
                 : []),
+              ...(canAccess(ACCEPT_ORDERS_PATH)
+                ? [
+                    {
+                      icon: Globe,
+                      label:
+                        pendingOnlineOrders.length > 0
+                          ? `Online Orders (${pendingOnlineOrders.length} new)`
+                          : 'Online Orders',
+                      count: pendingOnlineOrders.length,
+                      onClick: () => setOnlineOrdersOpen(true),
+                    },
+                  ]
+                : []),
               { icon: Store, label: 'Store', onClick: () => setStoreInfoOpen(true) },
               ...(canAccess('/billing/live-orders')
                 ? [
@@ -259,9 +291,10 @@ export function BillingHeader({
               icon: typeof BookOpen
               label: string
               dot?: boolean
+              count?: number
               onClick?: () => void
             }[]
-          ).map(({ icon: Icon, label, dot, onClick }) => (
+          ).map(({ icon: Icon, label, dot, count, onClick }) => (
             <button
               key={label}
               type="button"
@@ -273,6 +306,11 @@ export function BillingHeader({
               <Icon size={16} />
               {dot ? (
                 <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary ring-2 ring-card" />
+              ) : null}
+              {count ? (
+                <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-white ring-2 ring-card">
+                  {count > 9 ? '9+' : count}
+                </span>
               ) : null}
             </button>
           ))}
@@ -642,6 +680,7 @@ export function BillingHeader({
       <StoreStatusDrawer open={storeInfoOpen} onClose={() => setStoreInfoOpen(false)} />
       <RecentOrdersDrawer open={recentOpen} onClose={() => setRecentOpen(false)} />
       <HoldDrawer open={holdOpen} onClose={() => setHoldOpen(false)} />
+      <OnlineOrdersDrawer open={onlineOrdersOpen} onClose={() => setOnlineOrdersOpen(false)} />
       <BillingNotificationsDrawer
         open={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
