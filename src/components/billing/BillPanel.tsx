@@ -58,7 +58,7 @@ import {
 import { CustomerGstModal } from './CustomerGstModal'
 import { DeleteReasonModal } from './DeleteReasonModal'
 import { ConfirmDialog } from '../common/ConfirmDialog'
-import { type OtherPaymentType } from './OtherPaymentModal'
+import { OtherPaymentModal, type OtherPaymentType } from './OtherPaymentModal'
 import {
   usePaymentCardOptions,
   usePaymentTypeOptions,
@@ -193,7 +193,9 @@ interface BillPanelProps {
   /** The card option (bank / card type) picked for a Card payment. */
   cardOption?: string
   onCardOptionChange?: (option: string) => void
-  onOtherPaymentTypeChange?: (type: OtherPaymentType) => void
+  onOtherPaymentTypeChange?: (type: OtherPaymentType, note?: string) => void
+  /** Remark typed in the Other payment popup. */
+  otherPaymentNote?: string
   onTableIdChange: (id: string) => void
   onGuestsChange: (n: number) => void
   onComplimentaryChange: (value: boolean) => void
@@ -286,6 +288,7 @@ export function BillPanel({
   cardOption = '',
   onCardOptionChange,
   onOtherPaymentTypeChange,
+  otherPaymentNote,
   onTableIdChange,
   onGuestsChange,
   onItsPaidChange,
@@ -359,6 +362,7 @@ export function BillPanel({
   const [settlementInput, setSettlementInput] = useState('')
   const [advanceOpen, setAdvanceOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [otherModalOpen, setOtherModalOpen] = useState(false)
   /** Cash handed over now when the bill is booked on Due; the rest stays due. */
   const [duePaid, setDuePaid] = useState('')
   useEffect(() => {
@@ -1618,7 +1622,11 @@ export function BillPanel({
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  onClick={() => onPaymentChange(method.id)}
+                  onClick={() =>
+                    method.id === 'other'
+                      ? setOtherModalOpen(true)
+                      : onPaymentChange(method.id)
+                  }
                   className={`flex h-11 select-none items-center justify-center gap-1.5 border-r border-line px-1 text-sm font-semibold transition-colors last:border-r-0 ${
                     selected
                       ? 'bg-primary/10 text-primary'
@@ -1691,25 +1699,34 @@ export function BillPanel({
           ) : null}
 
           {payment === 'other' ? (
-            <div>
-              <span className="mb-1.5 block text-sm font-semibold text-ink">
-                Other Payment Type
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-page px-3 py-2 text-sm">
+              <span className="min-w-0 truncate text-ink">
+                <span className="text-muted">Other: </span>
+                <span className="font-semibold">
+                  {otherPaymentType ?? paymentTypeOptions[0]}
+                </span>
               </span>
-              <SelectDropdown
-                value={otherPaymentType ?? paymentTypeOptions[0]}
-                options={paymentTypeOptions.map((option) => ({
-                  value: option,
-                  label: option,
-                }))}
-                onChange={(value) =>
-                  onOtherPaymentTypeChange?.(value)
-                }
-                caption="Payment platform"
-                searchable={false}
-                triggerClassName="h-10 w-full bg-white"
-              />
+              <button
+                type="button"
+                onClick={() => setOtherModalOpen(true)}
+                className="shrink-0 text-xs font-semibold text-primary hover:underline"
+              >
+                Change
+              </button>
             </div>
           ) : null}
+
+          <OtherPaymentModal
+            open={otherModalOpen}
+            initial={{ type: otherPaymentType ?? paymentTypeOptions[0], note: otherPaymentNote }}
+            types={paymentTypeOptions}
+            onNo={() => setOtherModalOpen(false)}
+            onYes={(details) => {
+              setOtherModalOpen(false)
+              onPaymentChange('other')
+              onOtherPaymentTypeChange?.(details.type, details.note)
+            }}
+          />
 
           {payment === 'due' ? (
             <div className="space-y-2">

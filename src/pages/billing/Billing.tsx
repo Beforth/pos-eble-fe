@@ -15,7 +15,7 @@ import {
 } from '../../components/billing/BillPanel'
 import { AlertDialog } from '../../components/billing/AlertDialog'
 import { CancelOrderReasonModal } from '../../components/billing/CancelOrderReasonModal'
-import { cancelledReceipt } from '../../utils/cancelledReceipt'
+import { CancelledBillPrompt } from '../../components/billing/CancelledBillPrompt'
 import { CategoryRail } from '../../components/billing/CategoryRail'
 import { ItemGrid } from '../../components/billing/ItemGrid'
 import { VirtualKeyboard } from '../../components/common/VirtualKeyboard'
@@ -1303,7 +1303,7 @@ export default function Billing() {
       return
     }
     if (method === 'other') {
-      // No popup: the platform is picked from the dropdown under the bar.
+      // The platform is picked in the Other Payment popup (BillPanel).
       setPayment('other')
       setPartPaymentOpen(false)
       setOtherPayment((prev) => prev ?? { type: OTHER_PAYMENT_TYPES[0], note: '' })
@@ -3222,8 +3222,9 @@ export default function Billing() {
           otherPaymentType={otherPayment?.type}
           cardOption={cardOption}
           onCardOptionChange={setCardOption}
-          onOtherPaymentTypeChange={(type: OtherPaymentType) =>
-            setOtherPayment({ type, note: otherPayment?.note ?? '' })
+          otherPaymentNote={otherPayment?.note}
+          onOtherPaymentTypeChange={(type: OtherPaymentType, note?: string) =>
+            setOtherPayment({ type, note: note ?? otherPayment?.note ?? '' })
           }
           onTableIdChange={(id) => {
             setTableId(id)
@@ -3338,22 +3339,7 @@ export default function Billing() {
         }}
       />
 
-      {cancelledBill
-        ? (() => {
-            const receipt = cancelledReceipt(cancelledBill.order)
-            return (
-              <BillReceipt
-                autoPrint
-                meta={receipt.meta}
-                items={receipt.items}
-                charges={receipt.charges}
-                paymentMode={receipt.paymentMode}
-                cancelled={{ reason: cancelledBill.reason }}
-                onClose={() => setCancelledBill(null)}
-              />
-            )
-          })()
-        : null}
+      <CancelledBillPrompt cancelled={cancelledBill} onDone={() => setCancelledBill(null)} />
 
       {printTicket && (
         <KOTPrintTemplate

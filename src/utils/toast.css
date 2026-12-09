@@ -108,3 +108,7 @@
 .toast__msg { min-width: 0; white-space: pre-line; }
 .toast__dismiss { margin-left: auto; background: none; border: 0; cursor: pointer; color: inherit; opacity: .6; }
 .toast__dismiss:hover { opacity: 1; }
+
+/* Clickable toasts (new online order): show it is a button. */
+.toast--clickable { cursor: pointer; }
+.toast--clickable:hover { filter: brightness(0.97); }

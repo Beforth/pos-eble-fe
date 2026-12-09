@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
+import { SelectDropdown } from '../common/SelectDropdown'
 
 export const OTHER_PAYMENT_TYPES = [
   'Google Pay',
@@ -97,20 +98,19 @@ export function OtherPaymentModal({
         </header>
 
         <div className="space-y-3 px-5 py-4">
-          <label className="block text-sm font-semibold text-ink">
-            Other Payment Type
-            <select
+          <div>
+            <span className="mb-1.5 block text-sm font-semibold text-ink">
+              Other Payment Type
+            </span>
+            <SelectDropdown
               value={type}
-              onChange={(e) => setType(e.target.value as OtherPaymentType)}
-              className="mt-1.5 h-10 w-full rounded-md border border-line bg-white px-3 text-sm font-normal text-ink outline-none focus:border-primary"
-            >
-              {types.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={types.map((option) => ({ value: option, label: option }))}
+              onChange={setType}
+              caption="Payment platform"
+              searchable={false}
+              triggerClassName="h-10 w-full bg-white"
+            />
+          </div>
 
           <textarea
             value={note}

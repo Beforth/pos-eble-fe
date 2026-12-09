@@ -18,8 +18,7 @@ import { BillingHeader } from '../../components/billing/BillingHeader'
 import { BillingOrdersTable } from '../../components/billing/BillingOrdersTable'
 import { Pagination } from '../../components/common/Pagination'
 import { CancelOrderReasonModal } from '../../components/billing/CancelOrderReasonModal'
-import { BillReceipt } from '../../components/billing/BillReceipt'
-import { cancelledReceipt } from '../../utils/cancelledReceipt'
+import { CancelledBillPrompt } from '../../components/billing/CancelledBillPrompt'
 import { SelectDropdown } from '../../components/common/SelectDropdown'
 import { OrderDetailsDrawer } from '../../components/all-orders/OrderDetailsDrawer'
 import { KotDetailsModal } from '../../components/all-orders/KotDetailsModal'
@@ -239,22 +238,7 @@ export default function BillingAllOrders() {
         }}
       />
 
-      {cancelledBill
-        ? (() => {
-            const receipt = cancelledReceipt(cancelledBill.order)
-            return (
-              <BillReceipt
-                autoPrint
-                meta={receipt.meta}
-                items={receipt.items}
-                charges={receipt.charges}
-                paymentMode={receipt.paymentMode}
-                cancelled={{ reason: cancelledBill.reason }}
-                onClose={() => setCancelledBill(null)}
-              />
-            )
-          })()
-        : null}
+      <CancelledBillPrompt cancelled={cancelledBill} onDone={() => setCancelledBill(null)} />
 
       <div className="flex items-center justify-between border-b border-line bg-card px-4 sm:px-6">
         <nav className="flex" aria-label="Order lists">
