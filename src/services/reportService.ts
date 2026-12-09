@@ -109,9 +109,15 @@ export interface OrderSummaryResult {
     lines: { label: string; amount: string }[]
   }
   cancelled: { count: number; amount: string }
-  performance: { avg_per_bill: string; avg_discount_per_order: string }
+  performance: {
+    avg_per_bill: string
+    avg_per_customer: string
+    avg_discount_per_order: string
+  }
   order_types: { type: string; count: number; total: string; net: string }[]
   payments: { mode: string; total: string }[]
+  web_orders: { source: string; total: string; orders: number }[]
+  advance: { count: number; completed: number; received: string; total: string }
   online: {
     rows: { source: string; my_amount: string; total: string; orders: number }[]
     total: { my_amount: string; total: string; orders: number }

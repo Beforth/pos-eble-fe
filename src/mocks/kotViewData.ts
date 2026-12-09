@@ -52,7 +52,7 @@ export const ORDER_TYPE_LEGEND: {
   { id: 'website', label: 'Website', color: 'bg-[#1e3a8a]' },
   { id: 'other', label: 'Other', color: 'bg-[#2563eb]' },
   { id: 'dine-in', label: 'Dine In', color: 'bg-primary' },
-  { id: 'pick-up', label: 'Pick Up', color: 'bg-sky-400' },
+  { id: 'pick-up', label: 'Parcel', color: 'bg-sky-400' },
 ]
 
 export function headerClassForOrderType(type: KotViewOrderType): string {
@@ -74,7 +74,7 @@ export function labelForOrderType(type: KotViewOrderType): string {
     case 'delivery':
       return 'DELIVERY'
     case 'pick-up':
-      return 'PICK UP'
+      return 'PARCEL'
     case 'other':
       return 'OTHER'
     case 'dine-in':

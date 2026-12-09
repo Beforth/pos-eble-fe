@@ -26,6 +26,7 @@ import {
   type SettleDueSavePayload,
 } from '../components/all-orders/SettleDueModal'
 import { EditOrderModal } from '../components/all-orders/EditOrderModal'
+import { CancelOrderReasonModal } from '../components/billing/CancelOrderReasonModal'
 import { KotDetailsModal } from '../components/all-orders/KotDetailsModal'
 import { CheckboxMultiSelect } from '../components/all-orders/OrderTypeMultiSelect'
 import { DateTimeField } from '../components/common/DateTimeField'
@@ -189,6 +190,8 @@ export default function AllOrders() {
   const [detailsOrder, setDetailsOrder] = useState<AllOrderRow | null>(null)
   const [kotOrder, setKotOrder] = useState<AllOrderRow | null>(null)
   const [editOrder, setEditOrder] = useState<AllOrderRow | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<AllOrderRow | null>(null)
+  const [cancelling, setCancelling] = useState(false)
   const [paymentOrder, setPaymentOrder] = useState<AllOrderRow | null>(null)
   const [dueOrder, setDueOrder] = useState<AllOrderRow | null>(null)
   const [orders, setOrders] = useState<AllOrderRow[]>([])
@@ -639,6 +642,29 @@ export default function AllOrders() {
         order={kotOrder}
         onClose={() => setKotOrder(null)}
       />
+      <CancelOrderReasonModal
+        open={Boolean(cancelTarget)}
+        orderNo={cancelTarget?.orderNo ?? ''}
+        loading={cancelling}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={async (reason) => {
+          if (!cancelTarget || !encryptedOutletId) return
+          setCancelling(true)
+          try {
+            const updated = await cancelOrderApi(encryptedOutletId, cancelTarget.id, reason)
+            setOrders((prev) =>
+              prev.map((row) => (row.id === cancelTarget.id ? toAllOrderRow(updated) : row)),
+            )
+            showToast('Order cancelled')
+          } catch (error) {
+            showToast(error instanceof Error ? error.message : 'Failed to cancel order')
+          } finally {
+            setCancelling(false)
+            setCancelTarget(null)
+          }
+        }}
+      />
+
       <EditOrderModal
         open={editOrder !== null}
         order={editOrder}
@@ -1027,6 +1053,7 @@ export default function AllOrders() {
                     onEdit={setEditOrder}
                     onChangePayment={setPaymentOrder}
                     onSettleDue={setDueOrder}
+                    onCancel={setCancelTarget}
                     onOpenInBilling={(row) => navigate(billingUrlForOrder(row.id))}
                   />
                 </div>

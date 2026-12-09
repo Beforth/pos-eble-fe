@@ -14,6 +14,8 @@ import {
   type PaymentMethod,
 } from '../../components/billing/BillPanel'
 import { AlertDialog } from '../../components/billing/AlertDialog'
+import { CancelOrderReasonModal } from '../../components/billing/CancelOrderReasonModal'
+import { cancelledReceipt } from '../../utils/cancelledReceipt'
 import { CategoryRail } from '../../components/billing/CategoryRail'
 import { ItemGrid } from '../../components/billing/ItemGrid'
 import { VirtualKeyboard } from '../../components/common/VirtualKeyboard'
@@ -69,6 +71,7 @@ import {
   reprintOrderApi,
   saveDraftBillApi,
   settleOrderApi,
+  cancelOrderApi,
   splitOrderApi,
   updateDraftBillApi,
   updateOrderApi,
@@ -268,6 +271,13 @@ export default function Billing() {
     reload: reloadMenu,
     setItemFavorite,
   } = useBillingMenu()
+  // Items in a category named "Chaat" print on their own KOT slip.
+  const chaatItemIds = useMemo(() => {
+    const catIds = new Set(
+      menuReferenceCategories.filter((c) => /chaat/i.test(c.name)).map((c) => c.id),
+    )
+    return new Set(menuItems.filter((i) => catIds.has(i.categoryId)).map((i) => i.id))
+  }, [menuItems, menuReferenceCategories])
   // Items and reference categories are two independent fetches, and the rail is
   // built from the categories list. Gating on the items status alone let a
   // pending or failed categories fetch render as a plausible-looking
@@ -602,6 +612,10 @@ export default function Billing() {
    * cleared once the money step closes it (print-then-settle, §21).
    */
   const [resumeOrderId, setResumeOrderId] = useState<string | null>(null)
+  const [resumeOrderNo, setResumeOrderNo] = useState('')
+  const [cancelBillOpen, setCancelBillOpen] = useState(false)
+  const [cancellingBill, setCancellingBill] = useState(false)
+  const [cancelledBill, setCancelledBill] = useState<{ order: OrderDto; reason: string } | null>(null)
   /**
    * An advance booking opened from Advance Order: its items are in the cart and
    * its advance is already paid, so only the balance is collected. Settling it
@@ -1015,6 +1029,7 @@ export default function Billing() {
       setFocusKotNo(null)
       clearWalkInKotSession()
       setResumeOrderId(order.id)
+      setResumeOrderNo(order.order_no)
       const alreadyPaid = order.status === 'paid'
       setPaidOrderId(alreadyPaid ? order.id : null)
       setItsPaid(alreadyPaid)
@@ -1638,7 +1653,7 @@ export default function Billing() {
       (orderType === 'delivery'
         ? 'Delivery'
         : orderType === 'pick-up'
-          ? 'Pick Up'
+          ? 'Parcel'
           : orderType === 'other'
             ? 'Other'
             : 'Counter')
@@ -3177,6 +3192,7 @@ export default function Billing() {
       </div>
 
       <BillPanel
+        onCancelOrder={resumeOrderId ? () => setCancelBillOpen(true) : undefined}
         lines={lines}
         menuOnRight={menuOnRight}
           tableKots={tableKotSummary}
@@ -3298,9 +3314,52 @@ export default function Billing() {
         />
       ) : null}
 
+      <CancelOrderReasonModal
+        open={cancelBillOpen}
+        orderNo={resumeOrderNo}
+        loading={cancellingBill}
+        onClose={() => setCancelBillOpen(false)}
+        onConfirm={async (reason) => {
+          if (!resumeOrderId || !encryptedOutletId) return
+          setCancellingBill(true)
+          try {
+            const cancelled = await cancelOrderApi(encryptedOutletId, resumeOrderId, reason)
+            showToast('Order cancelled')
+            // The cancelled bill prints right after the cancellation.
+            setCancelledBill({ order: cancelled, reason })
+            setCancelBillOpen(false)
+            clearBillForNextCustomer()
+            navigate('/billing', { replace: true })
+          } catch (error) {
+            showToast(error instanceof Error ? error.message : 'Failed to cancel order')
+          } finally {
+            setCancellingBill(false)
+          }
+        }}
+      />
+
+      {cancelledBill
+        ? (() => {
+            const receipt = cancelledReceipt(cancelledBill.order)
+            return (
+              <BillReceipt
+                autoPrint
+                meta={receipt.meta}
+                items={receipt.items}
+                charges={receipt.charges}
+                paymentMode={receipt.paymentMode}
+                cancelled={{ reason: cancelledBill.reason }}
+                onClose={() => setCancelledBill(null)}
+              />
+            )
+          })()
+        : null}
+
       {printTicket && (
         <KOTPrintTemplate
           autoPrint={autoPrintKot}
+          separateItemIds={chaatItemIds}
+          separateLabel="CHAAT"
           ticket={printTicket}
           onClose={() => {
             setPrintTicket(null)

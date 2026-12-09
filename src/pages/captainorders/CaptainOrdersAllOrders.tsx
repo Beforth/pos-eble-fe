@@ -14,6 +14,7 @@ import { KotDetailsModal } from '../../components/all-orders/KotDetailsModal'
 import { EditOrderModal } from '../../components/all-orders/EditOrderModal'
 import { ChangePaymentModal } from '../../components/all-orders/ChangePaymentModal'
 import { SettleDueModal } from '../../components/all-orders/SettleDueModal'
+import { CancelOrderReasonModal } from '../../components/billing/CancelOrderReasonModal'
 import { useAllOrdersData } from '../../services/useAllOrdersData'
 import { type AllOrderRow } from '../../mocks/allOrdersData'
 import { formatINR } from '../../utils/format'
@@ -30,9 +31,19 @@ export default function CaptainOrdersAllOrders() {
   // money and edits stay hidden. Per-order amounts on each row are part of the
   // ticket they manage and are always shown.
   const canBill = hasPermission(BILLING_RIGHT_CODENAME)
-  const { orders, chartSeries, grandTotal, loading, saveChangePayment, saveDueCollect } =
+  const {
+    orders,
+    chartSeries,
+    grandTotal,
+    loading,
+    saveChangePayment,
+    saveDueCollect,
+    cancelOrder,
+  } =
     useAllOrdersData(encryptedOutletId, token, { includeRevenue: canBill })
   const [billNo, setBillNo] = useState('')
+  const [cancelTarget, setCancelTarget] = useState<AllOrderRow | null>(null)
+  const [cancelling, setCancelling] = useState(false)
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [chartOpen, setChartOpen] = useState(false)
@@ -270,6 +281,7 @@ export default function CaptainOrdersAllOrders() {
               onEdit={canBill ? setEditOrder : undefined}
               onChangePayment={canBill ? setChangePaymentOrder : undefined}
               onSettleDue={canBill ? setDueOrder : undefined}
+              onCancel={canBill ? setCancelTarget : undefined}
               onOpenInBilling={
                 canBill
                   ? (row) => navigate(billingUrlForOrder(row.id, '/captain-orders'))
@@ -327,6 +339,20 @@ export default function CaptainOrdersAllOrders() {
         </div>
         )}
       </main>
+
+      <CancelOrderReasonModal
+        open={Boolean(cancelTarget)}
+        orderNo={cancelTarget?.orderNo ?? ''}
+        loading={cancelling}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={async (reason) => {
+          if (!cancelTarget) return
+          setCancelling(true)
+          await cancelOrder(cancelTarget.id, reason)
+          setCancelling(false)
+          setCancelTarget(null)
+        }}
+      />
     </div>
   )
 }

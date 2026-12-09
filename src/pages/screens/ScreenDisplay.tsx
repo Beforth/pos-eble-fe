@@ -522,7 +522,7 @@ export default function ScreenDisplay() {
                   >
                     <div className="flex items-center justify-between font-semibold text-ink">
                       <span>
-                        {ticket.tableNo} · KOT #{ticket.kotNo} · {ticket.orderType}
+                        {ticket.tableNo} · KOT #{ticket.kotNo} · {labelForOrderType(ticket.orderType)}
                       </span>
                       <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
                         {ticket.status}
@@ -568,7 +568,9 @@ export default function ScreenDisplay() {
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-bold leading-tight">
-                        {ticket.tableNo} {labelForOrderType(ticket.orderType)}
+                        {ticket.tableNo.toUpperCase() === labelForOrderType(ticket.orderType)
+                          ? ticket.tableNo
+                          : `${ticket.tableNo} ${labelForOrderType(ticket.orderType)}`}
                       </p>
                       <p className="mt-0.5 opacity-90">
                         Token {ticket.displayToken ?? ticket.kotNo} · KOT #{ticket.kotNo}

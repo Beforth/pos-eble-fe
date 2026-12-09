@@ -1212,7 +1212,7 @@ export default function CaptainOrders() {
       (orderType === 'delivery'
         ? 'Delivery'
         : orderType === 'pick-up'
-          ? 'Pick Up'
+          ? 'Parcel'
           : orderType === 'other'
             ? 'Other'
             : 'Counter')
