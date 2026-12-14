@@ -29,7 +29,7 @@ import {
   AUTH_USER_KEY,
   clearAuthStorage,
 } from './storage'
-import { isAdminUser } from './isAdmin'
+import { isAdminUser, isSuperAdminUser } from './isAdmin'
 import {
   ALL_ORDERS_PATH,
   CAPTAIN_TABLE_VIEW_PATH,
@@ -53,6 +53,8 @@ interface AuthContextValue {
   isAuthenticated: boolean
   /** Admin role/group only — used for admin-dashboard entry points. */
   isAdmin: boolean
+  /** Super Admin role only — the one role that can create outlets. */
+  isSuperAdmin: boolean
   hasPermission: (codename: string) => boolean
   /** URL name → qualified POS codename required by each gated screen. */
   screens: Record<string, string>
@@ -321,6 +323,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const isAdmin = isAdminUser(user)
+  const isSuperAdmin = isSuperAdminUser(user)
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -333,6 +336,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       encryptedOutletId,
       isAuthenticated: Boolean(token),
       isAdmin,
+      isSuperAdmin,
       hasPermission,
       screens,
       requiredPermission,
@@ -352,6 +356,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       outletId,
       encryptedOutletId,
       isAdmin,
+      isSuperAdmin,
       hasPermission,
       screens,
       requiredPermission,

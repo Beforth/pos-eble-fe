@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { showToast } from '../utils/toast'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import {
   Check,
   ChevronDown,
@@ -375,6 +376,7 @@ function ToggleChip({
 export default function AddOutlet() {
   const navigate = useNavigate()
   const { outletId } = useParams()
+  const { isSuperAdmin } = useAuth()
   const isEdit = Boolean(outletId)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -705,6 +707,9 @@ export default function AddOutlet() {
       setSaving(false)
     }
   }
+
+  // Creating an outlet is Super Admin only; editing one is not.
+  if (!isEdit && !isSuperAdmin) return <Navigate to="/menu" replace />
 
   return (
     <MenuPageShell

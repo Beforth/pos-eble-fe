@@ -11,7 +11,8 @@ import {
   upsertKotTicketFromServer,
 } from '../utils/tableStatusStore'
 
-const SYNC_INTERVAL_MS = 5000
+// Safety net only: the rail pushes changes, and a hidden tab syncs when shown again.
+const SYNC_INTERVAL_MS = 15000
 
 /**
  * The open kitchen tickets, kept live.
@@ -85,7 +86,9 @@ export function useLiveKotTickets(): { tickets: KotTicket[]; refresh: () => void
   useEffect(() => {
     if (!encryptedOutletId || !token) return
     void sync()
-    const interval = window.setInterval(() => void sync(), SYNC_INTERVAL_MS)
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void sync()
+    }, SYNC_INTERVAL_MS)
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         reload()

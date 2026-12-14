@@ -157,7 +157,7 @@ const KOT_ORDER_TYPE_UPPER: Record<KotViewOrderType, KotOrderType> = {
 }
 
 /** How often the KOT view re-reconciles with the server's open tickets. */
-const KOT_SYNC_INTERVAL_MS = 15000
+const KOT_SYNC_INTERVAL_MS = 30000
 
 function orderTypeForApi(orderType: OrderType): 'dine-in' | 'delivery' | 'pick-up' {
   switch (orderType) {
@@ -714,7 +714,9 @@ export default function Billing() {
   useEffect(() => {
     if (!encryptedOutletId) return
     reconcileKotTickets()
-    const interval = window.setInterval(reconcileKotTickets, KOT_SYNC_INTERVAL_MS)
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') reconcileKotTickets()
+    }, KOT_SYNC_INTERVAL_MS)
     return () => window.clearInterval(interval)
   }, [encryptedOutletId, reconcileKotTickets])
 

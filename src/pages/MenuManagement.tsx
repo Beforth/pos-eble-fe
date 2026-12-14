@@ -40,7 +40,7 @@ export default function MenuManagement({ standalone = false }: { standalone?: bo
   const navigate = useNavigate()
   const { startNewOrder } = useNewOrder()
   const [billNo, setBillNo] = useState('')
-  const { encryptedOutletId } = useAuth()
+  const { encryptedOutletId, isSuperAdmin } = useAuth()
   const [outlets, setOutlets] = useState<OutletSummary[]>([])
   const [viewing, setViewing] = useState<OutletSummary | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<OutletSummary | null>(null)
@@ -99,10 +99,12 @@ export default function MenuManagement({ standalone = false }: { standalone?: bo
             Manage menu channels, outlets &amp; configuration
           </p>
         </div>
-        <PrimaryButton onClick={() => navigate('/menu/add-outlet')}>
-          <Plus size={15} />
-          <span>Add Outlet</span>
-        </PrimaryButton>
+        {isSuperAdmin ? (
+          <PrimaryButton onClick={() => navigate('/menu/add-outlet')}>
+            <Plus size={15} />
+            <span>Add Outlet</span>
+          </PrimaryButton>
+        ) : null}
       </div>
 
       {/* ── Stats Row ── */}
@@ -152,23 +154,25 @@ export default function MenuManagement({ standalone = false }: { standalone?: bo
               </span>
             </span>
           </button>
-          <button
-            type="button"
-            onClick={() => navigate('/menu/add-outlet')}
-            className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-card p-8 text-left transition-colors hover:border-primary/35 hover:bg-page/50"
-          >
-            <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg ${TONE_ACCENT}`}>
-              <MonitorSmartphone size={20} />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-ink">
-                Add Virtual Outlet
+          {isSuperAdmin ? (
+            <button
+              type="button"
+              onClick={() => navigate('/menu/add-outlet')}
+              className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-card p-8 text-left transition-colors hover:border-primary/35 hover:bg-page/50"
+            >
+              <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg ${TONE_ACCENT}`}>
+                <MonitorSmartphone size={20} />
               </span>
-              <span className="mt-1 block text-xs leading-relaxed text-muted">
-                Create a new virtual outlet with independent menu control
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-ink">
+                  Add Virtual Outlet
+                </span>
+                <span className="mt-1 block text-xs leading-relaxed text-muted">
+                  Create a new virtual outlet with independent menu control
+                </span>
               </span>
-            </span>
-          </button>
+            </button>
+          ) : null}
         </div>
       </section>
 
@@ -181,7 +185,7 @@ export default function MenuManagement({ standalone = false }: { standalone?: bo
               ({outlets.length})
             </span>
           </h2>
-          {outlets.length > 0 ? (
+          {outlets.length > 0 && isSuperAdmin ? (
             <OutlineButton
               onClick={() => navigate('/menu/add-outlet')}
             >
@@ -200,12 +204,14 @@ export default function MenuManagement({ standalone = false }: { standalone?: bo
             <p className="mt-1 text-sm text-muted">
               Create your first outlet to start managing menus independently.
             </p>
-            <div className="mx-auto mt-5">
-              <PrimaryButton onClick={() => navigate('/menu/add-outlet')}>
-                <Plus size={15} />
-                <span>Create Outlet</span>
-              </PrimaryButton>
-            </div>
+            {isSuperAdmin ? (
+              <div className="mx-auto mt-5">
+                <PrimaryButton onClick={() => navigate('/menu/add-outlet')}>
+                  <Plus size={15} />
+                  <span>Create Outlet</span>
+                </PrimaryButton>
+              </div>
+            ) : null}
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -219,14 +225,16 @@ export default function MenuManagement({ standalone = false }: { standalone?: bo
                 onDelete={() => setDeleteTarget(outlet)}
               />
             ))}
-            <button
-              type="button"
-              onClick={() => navigate('/menu/add-outlet')}
-              className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line bg-transparent p-8 text-muted transition-colors hover:border-primary/40 hover:text-primary"
-            >
-              <Plus size={24} />
-              <span className="text-sm font-medium">Add Outlet</span>
-            </button>
+            {isSuperAdmin ? (
+              <button
+                type="button"
+                onClick={() => navigate('/menu/add-outlet')}
+                className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line bg-transparent p-8 text-muted transition-colors hover:border-primary/40 hover:text-primary"
+              >
+                <Plus size={24} />
+                <span className="text-sm font-medium">Add Outlet</span>
+              </button>
+            ) : null}
           </div>
         )}
       </section>
