@@ -234,7 +234,7 @@ export function useBillingMenu(): BillingMenuState {
     let lastRefresh = Date.now()
     const refresh = () => {
       if (document.visibilityState !== 'visible') return
-      if (Date.now() - lastRefresh < 15_000) return
+      if (Date.now() - lastRefresh < 120_000) return
       lastRefresh = Date.now()
       fetchAllItemsCached(encryptedOutletId, { force: true })
         .then((all) => {
@@ -242,7 +242,7 @@ export function useBillingMenu(): BillingMenuState {
         })
         .catch(() => undefined)
     }
-    const timer = window.setInterval(refresh, 60_000)
+    const timer = window.setInterval(refresh, 300_000)
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
     return () => {
