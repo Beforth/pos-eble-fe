@@ -3,18 +3,22 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { showToast } from '../../utils/toast'
 import { useAuth } from '../../auth/AuthContext'
-import { createSpecialNoteApi } from '../../services/menuService'
+import { createSpecialNoteApi, updateSpecialNoteApi } from '../../services/menuService'
+import type { SpecialNote } from '../../types/menu'
 
 interface AddSpecialNoteModalProps {
   open: boolean
   onClose: () => void
   onSave: () => void
+  /** When set, the modal edits this note instead of creating one. */
+  note?: SpecialNote | null
 }
 
 export function AddSpecialNoteModal({
   open,
   onClose,
   onSave,
+  note = null,
 }: AddSpecialNoteModalProps) {
   const { encryptedOutletId } = useAuth()
   const titleId = useId()
@@ -28,9 +32,9 @@ export function AddSpecialNoteModal({
 
   useEffect(() => {
     if (!open) return
-    setName('')
-    setNoteText('')
-    setAvailable(true)
+    setName(note?.title ?? '')
+    setNoteText(note?.note_text ?? '')
+    setAvailable(note?.is_active ?? true)
     setError('')
     setSaving(false)
     const onKeyDown = (event: KeyboardEvent) => {
@@ -38,7 +42,7 @@ export function AddSpecialNoteModal({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+  }, [open, onClose, note])
 
   if (!open) return null
 
@@ -54,12 +58,21 @@ export function AddSpecialNoteModal({
     }
     setSaving(true)
     try {
-      await createSpecialNoteApi(encryptedOutletId, {
+      const payload = {
         title: trimmed,
         note_text: noteText.trim() || undefined,
         is_active: available,
-      })
-      showToast('Special note added successfully')
+      }
+      if (note) {
+        await updateSpecialNoteApi(encryptedOutletId, note.id, {
+          ...payload,
+          note_text: noteText.trim(),
+        })
+        showToast('Special note updated')
+      } else {
+        await createSpecialNoteApi(encryptedOutletId, payload)
+        showToast('Special note added successfully')
+      }
       onSave()
       onClose()
     } catch (err: unknown) {
@@ -87,7 +100,7 @@ export function AddSpecialNoteModal({
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h2 id={titleId} className="text-base font-semibold text-ink">
-            Add Special Note
+            {note ? 'Edit Special Note' : 'Add Special Note'}
           </h2>
           <button
             type="button"

@@ -5,7 +5,11 @@ import {
   useMenuReference,
   type MenuReferenceStatus,
 } from '../state/MenuReferenceContext'
-import { fetchAllItemsCached, invalidateMenuItems } from '../state/menuItemsCache'
+import {
+  fetchAllItemsCached,
+  invalidateMenuItems,
+  peekStoredItems,
+} from '../state/menuItemsCache'
 import type { Category, Item, TaxSummary } from '../types/menu'
 import { buildItemOptions, type ItemOptions } from './itemOptions'
 
@@ -187,13 +191,23 @@ export function useBillingMenu(): BillingMenuState {
         setStatus('ready')
         return
       }
-      setStatus('loading')
+      // Show the menu saved by the last session right away and refresh it in
+      // the background; only a first-ever open waits on the network.
+      const saved = force ? null : peekStoredItems(encryptedOutletId)
+      if (saved && saved.length > 0) {
+        setRawItems(saved)
+        setStatus('ready')
+      } else {
+        setStatus('loading')
+      }
       setError(null)
       try {
         const all = await fetchAllItemsCached(encryptedOutletId, { force })
         setRawItems(all)
         setStatus('ready')
       } catch (err) {
+        // A failed refresh keeps the saved menu on screen rather than blanking it.
+        if (saved && saved.length > 0) return
         setStatus('error')
         setError(
           err instanceof Error

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { showToast } from '../utils/toast'
 import { formatDayMonth } from '../utils/format'
@@ -35,7 +35,12 @@ function emptyChart(days: number): OrdersChartPoint[] {
 function upsertOrder(prev: AllOrderRow[], row: AllOrderRow): AllOrderRow[] {
   const exists = prev.some((order) => order.id === row.id)
   if (!exists) return [row, ...prev]
-  return prev.map((order) => (order.id === row.id ? row : order))
+  // Order events do not carry the website status; keep the one the row has.
+  return prev.map((order) =>
+    order.id === row.id
+      ? { ...row, websiteStatus: row.websiteStatus ?? order.websiteStatus }
+      : order,
+  )
 }
 
 export function useAllOrdersData(
@@ -50,6 +55,8 @@ export function useAllOrdersData(
   const [orders, setOrders] = useState<AllOrderRow[]>([])
   const [chartSeries, setChartSeries] = useState<OrdersChartPoint[]>([])
   const [loading, setLoading] = useState(true)
+  // Website status by POS order id, for a status event that lands before its row.
+  const websiteStatusById = useRef(new Map<string, string>())
 
   useEffect(() => {
     if (!encryptedOutletId) return
@@ -113,8 +120,27 @@ export function useAllOrdersData(
       outletId: encryptedOutletId,
       token,
       onEvent: (event, data) => {
+        if (event.startsWith('website_order.')) {
+          const { order_id: orderId, status } = data as {
+            order_id?: string | null
+            status?: string
+          }
+          if (!orderId || !status) return
+          websiteStatusById.current.set(orderId, status)
+          setOrders((prev) =>
+            prev.map((row) =>
+              row.id === orderId ? { ...row, websiteStatus: status } : row,
+            ),
+          )
+          return
+        }
         if (event === 'order.created') {
-          setOrders((prev) => [toAllOrderRow(data as OrderEventData), ...prev])
+          const row = toAllOrderRow(data as OrderEventData)
+          const websiteStatus = websiteStatusById.current.get(row.id)
+          setOrders((prev) => [
+            websiteStatus ? { ...row, websiteStatus } : row,
+            ...prev,
+          ])
           return
         }
         if (

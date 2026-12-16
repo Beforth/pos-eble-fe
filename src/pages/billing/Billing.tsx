@@ -1494,6 +1494,9 @@ export default function Billing() {
     void settleTableBill(finalBillAction, {
       name: customer.name,
       phone: customer.mobile,
+    }).finally(() => {
+      keepActionLock.current = false
+      unlockActions()
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires once per trigger
   }, [finalBillOpen])
@@ -1844,22 +1847,32 @@ export default function Billing() {
         const billedKotIds = tableKotSummary
           .map((kot) => kot.id)
           .filter((id) => !id.startsWith('kot-'))
-        if (billedKotIds.length > 0) {
-          await adoptOrderKotsApi(outletId, order.id, billedKotIds)
-        }
+        // The next requests only need `order.id`, so they run side by side with
+        // the KOT send below instead of one after another (each round trip is
+        // slow on a remote server). Bill number then reprint stay in order: the
+        // reprint event carries the number.
+        const adoptBilled =
+          billedKotIds.length > 0
+            ? adoptOrderKotsApi(outletId, order.id, billedKotIds)
+            : Promise.resolve()
         // Allocate the invoice number now — settle would otherwise be the only
         // allocator, and this bill may be printed before anyone pays.
-        const withBillNo = await allocateBillNoApi(
+        const billNoAndPrint = allocateBillNoApi(
           outletId,
           order.id,
           orderTypeForApi(orderType),
-        )
-        printedBillNo = withBillNo.bill_no ? Number(withBillNo.bill_no) : null
-        // Plain `Save` must leave the order `saved` so All Orders shows Saved
-        // rather than Printed; the table branch guards this the same way.
-        if (action === 'Save & Print' || action === 'Save & eBill') {
-          await reprintOrderApi(outletId, order.id)
-        }
+        ).then(async (withBillNo) => {
+          printedBillNo = withBillNo.bill_no ? Number(withBillNo.bill_no) : null
+          // Plain `Save` must leave the order `saved` so All Orders shows Saved
+          // rather than Printed; the table branch guards this the same way.
+          if (action === 'Save & Print' || action === 'Save & eBill') {
+            await reprintOrderApi(outletId, order.id)
+          }
+        })
+        // Awaited below; these keep a failure from surfacing as unhandled
+        // while the KOT step is still running.
+        adoptBilled.catch(() => undefined)
+        billNoAndPrint.catch(() => undefined)
         // A bill now exists for the advance booking opened in Billing: close
         // the booking (the server records its advance as received on the bill).
         // Best-effort, so a failure here does not undo the saved bill.
@@ -1910,6 +1923,8 @@ export default function Billing() {
             }
           }
         }
+        // Bill number must exist before settling.
+        await Promise.all([adoptBilled, billNoAndPrint])
         // "It's Paid": close the order as paid in full with the chosen method.
         if (itsPaid) {
           try {
@@ -2371,35 +2386,38 @@ export default function Billing() {
     )
   }
 
-  async function startFinalBill(action: 'Save' | 'Save & Print' | 'Save & eBill') {
+  /** True when the save step was handed off (the bill is being saved), false when it stopped early. */
+  async function startFinalBill(
+    action: 'Save' | 'Save & Print' | 'Save & eBill',
+  ): Promise<boolean> {
     if (!hasTableSelected) {
       if (lines.length === 0 && tableKotSummary.length === 0) {
         showToast('Add items before saving the bill')
-        return
+        return false
       }
       if (payment === 'due' && !isCustomerComplete(customer)) {
         setCustomerFormOpen(true)
         setShowCustomerErrors(true)
         setCustomerErrors(customerFieldErrors(customer))
         showToast('Enter a valid customer name (3–12 letters) and 10-digit mobile')
-        return
+        return false
       }
       setFinalBillAction(action)
       setFinalBillOpen(true)
-      return
+      return true
     }
 
     const hasKots = tableKotSummary.length > 0
     if (!hasKots && lines.length === 0) {
       showToast('Add items or send a KOT before saving the bill')
-      return
+      return false
     }
     if (payment === 'due' && !isCustomerComplete(customer)) {
       setCustomerFormOpen(true)
       setShowCustomerErrors(true)
       setCustomerErrors(customerFieldErrors(customer))
       showToast('Enter a valid customer name (3–12 letters) and 10-digit mobile')
-      return
+      return false
     }
 
     // Include any unsent items as the next KOT before merging the bill.
@@ -2416,16 +2434,63 @@ export default function Billing() {
           showToast(
             error instanceof Error ? error.message : 'Failed to send KOT',
           )
-          return
+          return false
         }
       }
     }
 
     setFinalBillAction(action)
     setFinalBillOpen(true)
+
+    return true
   }
 
-  async function handleAction(
+  // One save at a time. Saving takes several requests, and on a slow connection
+  // the cart stays on screen meanwhile, so every extra tap used to punch the
+  // order again. A lock older than SAVE_LOCK_MS is ignored so a stuck request can
+  // never leave the buttons dead.
+  const SAVE_LOCK_MS = 20_000
+  const actionLock = useRef(0)
+  const keepActionLock = useRef(false)
+  const [actionBusy, setActionBusy] = useState(false)
+
+  function lockActions(): boolean {
+    if (actionLock.current && Date.now() - actionLock.current < SAVE_LOCK_MS) {
+      return false
+    }
+    actionLock.current = Date.now()
+    setActionBusy(true)
+    return true
+  }
+
+  function unlockActions() {
+    actionLock.current = 0
+    setActionBusy(false)
+  }
+
+  async function handleAction(action: string, charges?: BillChargesSnapshot) {
+    if (!lockActions()) return
+    keepActionLock.current = false
+    try {
+      await runAction(action, charges)
+    } finally {
+      // A fresh Save keeps the lock until the bill is actually saved (see the
+      // finalBillOpen effect); everything else is done once runAction returns.
+      if (!keepActionLock.current) unlockActions()
+    }
+  }
+
+  /** "It's Paid" + Save: settle in one go, under the same lock. */
+  async function settleSaveOnce(amount: number, due = 0, charges?: BillChargesSnapshot) {
+    if (!lockActions()) return
+    try {
+      await finalizeTableSettlement(amount, due, charges)
+    } finally {
+      unlockActions()
+    }
+  }
+
+  async function runAction(
     action: string,
     charges?: BillChargesSnapshot,
   ) {
@@ -2715,14 +2780,14 @@ export default function Billing() {
 
       // Keep charges across startFinalBill (which may clear cart lines / billTotal).
       setPendingCharges(charges ?? null)
-      void startFinalBill(action)
+      keepActionLock.current = await startFinalBill(action)
       return
     }
 
     if (action === 'Save & Print' || action === 'Save & eBill') {
       // Keep charges across startFinalBill (which may clear cart lines / billTotal).
       setPendingCharges(charges ?? null)
-      void startFinalBill(action)
+      keepActionLock.current = await startFinalBill(action)
       return
     }
 
@@ -3265,7 +3330,8 @@ export default function Billing() {
             setLines([])
             showToast('All items removed')
           }}
-          onSettleSave={finalizeTableSettlement}
+          onSettleSave={settleSaveOnce}
+          actionsBusy={actionBusy}
           onAction={handleAction}
           onCustomerChange={(next) => {
             setCustomer(next)

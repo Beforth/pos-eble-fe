@@ -7,8 +7,13 @@ export interface OutletMembershipSummary {
   encrypted_id: string
   outlet_name: string
   outlet_code: string | null
+  /** Only a Super Admin is shown deactivated outlets; false for those. */
+  is_active?: boolean
   groups: string[]
   is_default: boolean
+  /** Only returned by the switch call: tokens scoped to the new outlet. */
+  access?: string
+  refresh?: string
 }
 
 export interface OutletSummary {

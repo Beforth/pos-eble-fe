@@ -35,6 +35,8 @@ export interface AllOrderRow {
   tableNo?: string
   /** Outstanding balance_due — populated by toAllOrderRow; >0 enables Settle Due. */
   balanceDue?: number
+  /** Lifecycle status of the website/app order this bill came from (accepted, preparing, ...); blank otherwise. */
+  websiteStatus?: string
 }
 
 export interface CumulativeItemRow {

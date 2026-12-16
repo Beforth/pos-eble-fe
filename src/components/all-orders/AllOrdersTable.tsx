@@ -3,6 +3,7 @@ import { Banknote, Eye, Pencil, ReceiptText, Search, ShoppingCart, X } from 'luc
 import type { AllOrderRow, OrderStatus } from '../../mocks/allOrdersData'
 import { formatINR } from '../../utils/format'
 import { Badge, type BadgeVariant } from '../common/Badge'
+import { orderStatusView } from '../../utils/billingOrderStatus'
 import { useListQuery } from '../../hooks/useListQuery'
 import { Table, type Column } from '../common/Table'
 
@@ -230,11 +231,14 @@ export function AllOrdersTable({
       key: 'status',
       header: 'Status',
       sortable: true,
-      render: (row) => (
-        <Badge variant={STATUS_VARIANT[row.status]} size="sm">
-          {row.status}
-        </Badge>
-      ),
+      render: (row) => {
+        const view = orderStatusView(row)
+        return (
+          <Badge variant={view.badge ?? STATUS_VARIANT[row.status]} size="sm">
+            {view.badge ? view.label : row.status}
+          </Badge>
+        )
+      },
     },
     {
       key: 'created',
@@ -264,7 +268,7 @@ export function AllOrdersTable({
               <ReceiptText size={13} />
             </ActionButton>
           )}
-          {onOpenInBilling && (row.status === 'Printed' || row.status === 'Saved') ? (
+          {onOpenInBilling && row.status !== 'Cancelled' ? (
             <ActionButton
               label="Open in billing"
               onClick={() => onOpenInBilling(row)}

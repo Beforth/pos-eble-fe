@@ -11,7 +11,12 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthContext'
 import { ApiError } from '../../services/apiClient'
+import {
+  listOutletsApi,
+  type OutletMembershipSummary,
+} from '../../services/outletService'
 import {
   deleteUserApi,
   listUsersApi,
@@ -21,6 +26,10 @@ import {
 import { useRoles } from '../../state/RoleContext'
 import { ReportsPageShell } from '../../components/layout/ReportsPageShell'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
+import {
+  SelectDropdown,
+  type SelectDropdownOption,
+} from '../../components/common/SelectDropdown'
 import {
   OutlineButton,
   PrimaryButton,
@@ -84,6 +93,18 @@ function StatusSwitch({
 export default function BillerApp() {
   const navigate = useNavigate()
   const { roles, loadRoles } = useRoles()
+  const { isSuperAdmin, outletId } = useAuth()
+  // Super Admin only: '' = current outlet, an encrypted outlet id, or 'all'.
+  const [outletFilter, setOutletFilter] = useState('')
+  const [outletOptions, setOutletOptions] = useState<OutletMembershipSummary[]>([])
+  const outletFilterOptions = useMemo<SelectDropdownOption[]>(
+    () => [
+      { value: '', label: 'Current outlet' },
+      { value: 'all', label: 'All outlets' },
+      ...outletOptions.map((o) => ({ value: o.encrypted_id, label: o.outlet_name })),
+    ],
+    [outletOptions],
+  )
   const [activeTabId, setActiveTabId] = useState('all')
   const [users, setUsers] = useState<UserSummary[] | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -133,9 +154,18 @@ export default function BillerApp() {
   }, [loadRoles])
 
   useEffect(() => {
+    if (!isSuperAdmin) return
+    listOutletsApi()
+      .then(setOutletOptions)
+      .catch(() => setOutletOptions([]))
+  }, [isSuperAdmin])
+
+  useEffect(() => {
     let cancelled = false
     setError(null)
-    listUsersApi()
+    setUsers(null)
+    setSelectedIds(new Set())
+    listUsersApi(isSuperAdmin ? outletFilter : undefined)
       .then((data) => {
         if (cancelled) return
         setUsers(data)
@@ -149,8 +179,7 @@ export default function BillerApp() {
     return () => {
       cancelled = true
     }
-  }, [])
-
+  }, [isSuperAdmin, outletFilter, outletId])
 
   function handleTabChange(tabId: string) {
     setActiveTabId(tabId)
@@ -223,6 +252,15 @@ export default function BillerApp() {
       activeItem="user-mgmt-biller-app"
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          {isSuperAdmin ? (
+            <SelectDropdown
+              value={outletFilter}
+              options={outletFilterOptions}
+              onChange={setOutletFilter}
+              caption="Show users of"
+              align="right"
+            />
+          ) : null}
           <OutlineButton
             variant="gray"
             onClick={() => showToast('Sync code generated')}

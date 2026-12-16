@@ -211,6 +211,20 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
     return rows
   }, [items, search])
 
+  // Ticked rows; a category switch resets them.
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  useEffect(() => setSelected(new Set()), [categoryId])
+  const selectedRows = filtered.filter((r) => selected.has(r.id))
+  const allSelected = filtered.length > 0 && selectedRows.length === filtered.length
+
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }
+
   function togglePlatform(platform: Platform) {
     setActivePlatforms((prev) => {
       if (prev.includes(platform)) {
@@ -323,7 +337,11 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
     }
   }
 
-  async function toggleAllForCategory(platform: Platform, value: boolean) {
+  async function toggleAllForCategory(
+    platform: Platform,
+    value: boolean,
+    rows: MenuItemRow[] = filtered,
+  ) {
     const slug = PLATFORM_SLUG[platform]
     const channel = channels.find((c) => c.channel_slug === slug)
     const field = ITEM_SWITCH[platform]
@@ -332,7 +350,7 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
       return
     }
 
-    const affected = [...filtered]
+    const affected = [...rows]
     if (affected.length === 0) {
       showToast(
         `All items ${value ? 'ON' : 'OFF'} on ${PLATFORM_LABEL[platform]}`,
@@ -568,12 +586,63 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
             )}
           </div>
 
+          {/* Selected-items actions */}
+          {selectedRows.length > 0 ? (
+            <div className="menu-on-off-main-header flex flex-wrap items-center gap-2 border-b border-line bg-primary/5 px-4 py-2.5">
+              <span className="text-xs font-semibold text-ink">
+                {selectedRows.length} selected
+              </span>
+              {PLATFORM_TABS.filter((tab) => activePlatforms.includes(tab.id)).map(
+                (tab) => (
+                  <div
+                    key={tab.id}
+                    className="flex items-center gap-1 rounded-lg border border-line bg-card py-1 pl-3 pr-1"
+                  >
+                    <span className="text-xs font-semibold text-ink">{tab.label}</span>
+                    {[true, false].map((value) => (
+                      <button
+                        key={String(value)}
+                        type="button"
+                        onClick={() => toggleAllForCategory(tab.id, value, selectedRows)}
+                        className="h-7 rounded-md border border-line px-2.5 text-xs font-medium text-ink hover:border-primary hover:text-primary"
+                      >
+                        {value ? 'On' : 'Off'}
+                      </button>
+                    ))}
+                  </div>
+                ),
+              )}
+              <button
+                type="button"
+                onClick={() => setSelected(new Set())}
+                className="ml-auto text-xs font-medium text-muted hover:text-primary"
+              >
+                Clear selection
+              </button>
+            </div>
+          ) : null}
+
           {/* Column headers */}
           <div
             className="menu-on-off-main-header grid shrink-0 items-center border-b border-line bg-page/80 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted"
             style={{ gridTemplateColumns: gridCols }}
           >
-            <span>Item</span>
+            <label className="flex cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                ref={(el) => {
+                  if (el) el.indeterminate = selectedRows.length > 0 && !allSelected
+                }}
+                disabled={filtered.length === 0}
+                onChange={() =>
+                  setSelected(allSelected ? new Set() : new Set(filtered.map((r) => r.id)))
+                }
+                aria-label="Select all items"
+                className="size-4 cursor-pointer accent-primary"
+              />
+              Item
+            </label>
             {PLATFORM_TABS.filter((tab) => activePlatforms.includes(tab.id)).map(
               (tab) => (
                 <span key={tab.id} className="text-center">
@@ -609,13 +678,22 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
                   className="grid items-center border-b border-line px-4 py-3 transition-colors last:border-b-0 hover:bg-page/60"
                   style={{ gridTemplateColumns: gridCols }}
                 >
-                  <div className="min-w-0 pr-3">
-                    <p className="truncate text-sm font-semibold text-ink">
-                      {item.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {item.shortCode}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3 pr-3">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(item.id)}
+                      onChange={() => toggleSelected(item.id)}
+                      aria-label={`Select ${item.name}`}
+                      className="size-4 shrink-0 cursor-pointer accent-primary"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-ink">
+                        {item.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {item.shortCode}
+                      </p>
+                    </div>
                   </div>
                   {PLATFORM_TABS.filter((tab) =>
                     activePlatforms.includes(tab.id),

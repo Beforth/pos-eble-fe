@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { showToast } from '../utils/toast'
 import { Link, useNavigate } from 'react-router-dom'
-import { Pencil, Plus } from 'lucide-react'
+import { Pencil, Plus, Search } from 'lucide-react'
+import { Badge } from '../components/common/Badge'
 import { MenuPageShell } from '../components/layout/MenuPageShell'
 import {
   OutlineButton,
@@ -217,6 +218,25 @@ export default function SetItemCommission() {
     setEditing(null)
   }
 
+  const sourceRows: (ItemCommission | AddonCommission)[] =
+    tab === 'item' ? rows : addonRows
+  const typeCounts = { all: sourceRows.length, Percentage: 0, Fixed: 0, 'Not Configured': 0 }
+  for (const r of sourceRows) {
+    if (r.commission_type in typeCounts) {
+      typeCounts[r.commission_type as 'Percentage' | 'Fixed' | 'Not Configured'] += 1
+    }
+  }
+
+  function pickType(type: string) {
+    setCommissionType(type)
+    setApplied((prev) => ({ ...prev, commissionType: type }))
+    setPage(1)
+    setSelectedIds(new Set())
+  }
+
+  const allOnPage =
+    pageRows.length > 0 && pageRows.every((row) => selectedIds.has(row.id))
+
   return (
     <MenuPageShell
       backTo="/menu"
@@ -231,46 +251,79 @@ export default function SetItemCommission() {
         </span>
       }
     >
-      <div className="mb-4 flex flex-wrap justify-end gap-2">
+      {/* Header: tabs + primary action */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-line bg-page p-1">
+          {(
+            [
+              { id: 'item' as const, label: 'Item Commission', count: rows.length },
+              { id: 'addon' as const, label: 'Addon Commission', count: addonRows.length },
+            ] as const
+          ).map((t) => {
+            const active = tab === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setTab(t.id)
+                  setPage(1)
+                  setSelectedIds(new Set())
+                }}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
+                  active
+                    ? 'bg-card text-primary shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {t.label}
+                <span
+                  className={`rounded-full px-1.5 text-[11px] ${
+                    active ? 'bg-primary/10 text-primary' : 'bg-line text-muted'
+                  }`}
+                >
+                  {t.count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
         <PrimaryButton onClick={() => navigate('/menu/add-commission')}>
           <Plus size={15} />
           Add Menu Commission
         </PrimaryButton>
       </div>
 
-      {/* Tabs */}
-      <div className="mb-4 flex gap-6 border-b border-line">
+      {/* Type summary - click to filter */}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {(
           [
-            { id: 'item' as const, label: 'Item Commission' },
-            { id: 'addon' as const, label: 'Addon Item Commission' },
+            { id: 'all', label: 'All', tone: 'text-ink' },
+            { id: 'Percentage', label: 'Percentage', tone: 'text-primary' },
+            { id: 'Fixed', label: 'Fixed', tone: 'text-success' },
+            { id: 'Not Configured', label: 'Not configured', tone: 'text-muted' },
           ] as const
-        ).map((t) => {
-          const active = tab === t.id
+        ).map((s) => {
+          const active = applied.commissionType === s.id
           return (
             <button
-              key={t.id}
+              key={s.id}
               type="button"
-              onClick={() => {
-                setTab(t.id)
-                setPage(1)
-                setSelectedIds(new Set())
-              }}
-              className={`relative pb-2.5 text-sm font-semibold transition-colors ${
-                active ? 'text-primary' : 'text-muted hover:text-ink'
+              onClick={() => pickType(s.id)}
+              aria-pressed={active}
+              className={`rounded-xl border bg-card px-4 py-3 text-left transition-colors ${
+                active ? 'border-primary ring-1 ring-primary' : 'border-line hover:border-muted'
               }`}
             >
-              {t.label}
-              {active ? (
-                <span className="absolute inset-x-0 -bottom-px h-0.5 bg-primary" />
-              ) : null}
+              <p className="text-xs font-medium text-muted">{s.label}</p>
+              <p className={`mt-0.5 text-2xl font-bold ${s.tone}`}>{typeCounts[s.id]}</p>
             </button>
           )
         })}
       </div>
 
       {/* Filters */}
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-card p-4">
+      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4">
         {tab === 'item' ? (
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-ink">
@@ -283,19 +336,26 @@ export default function SetItemCommission() {
             />
           </div>
         ) : null}
-        <div className="min-w-[160px] flex-1 sm:max-w-xs">
+        <div className="min-w-[200px] flex-1 sm:max-w-sm">
           <label className="mb-1.5 block text-xs font-semibold text-ink">
             {tab === 'item' ? 'Item' : 'Addon Item'}
           </label>
-          <input
-            type="search"
-            value={itemQuery}
-            onChange={(event) => setItemQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') handleSearch()
-            }}
-            className="h-9 w-full rounded-md border border-line bg-card px-3 text-sm text-ink outline-none focus:border-primary"
-          />
+          <div className="relative">
+            <Search
+              size={15}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
+            />
+            <input
+              type="search"
+              value={itemQuery}
+              onChange={(event) => setItemQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') handleSearch()
+              }}
+              placeholder={tab === 'item' ? 'Search item name' : 'Search addon name'}
+              className="h-9 w-full rounded-lg border border-line bg-card pl-8 pr-3 text-sm text-ink outline-none placeholder:text-muted focus:border-primary"
+            />
+          </div>
         </div>
         <div className="min-w-[160px]">
           <label className="mb-1.5 block text-xs font-semibold text-ink">
@@ -313,92 +373,66 @@ export default function SetItemCommission() {
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-lg border border-line bg-card">
+      <div className="overflow-hidden rounded-xl border border-line bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        {selectedIds.size > 0 ? (
+          <div className="flex items-center justify-between border-b border-line bg-primary/5 px-4 py-2 text-sm">
+            <span className="font-semibold text-ink">{selectedIds.size} selected</span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="font-medium text-primary hover:underline"
+            >
+              Clear selection
+            </button>
+          </div>
+        ) : null}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-line bg-page text-xs font-semibold uppercase tracking-wide text-muted">
+            <thead className="border-b border-line bg-page/80 text-[11px] font-semibold uppercase tracking-wide text-muted">
               <tr>
                 <th className="w-10 px-4 py-3">
                   <input
                     type="checkbox"
-                    checked={
-                      pageRows.length > 0 &&
-                      pageRows.every((row) => selectedIds.has(row.id))
-                    }
+                    checked={allOnPage}
                     onChange={toggleSelectAll}
                     className="size-4 accent-primary"
                     aria-label="Select all on page"
                   />
                 </th>
-                <th className="px-4 py-3">
-                  {tab === 'item' ? 'Item' : 'Addon Item'}
-                </th>
-                <th className="px-4 py-3">
-                  {tab === 'item' ? 'Category' : 'Group'}
-                </th>
+                <th className="px-4 py-3">{tab === 'item' ? 'Item' : 'Addon Item'}</th>
+                <th className="px-4 py-3">{tab === 'item' ? 'Category' : 'Group'}</th>
                 <th className="px-4 py-3">Commission Type</th>
-                <th className="px-4 py-3">Commission Value</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3 text-right">Commission Value</th>
+                <th className="w-16 px-4 py-3 text-right">Edit</th>
               </tr>
             </thead>
             <tbody>
               {pageRows.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-16 text-center text-sm text-muted"
-                  >
+                  <td colSpan={6} className="px-4 py-16 text-center text-sm text-muted">
                     No Record Found
                   </td>
                 </tr>
-              ) : tab === 'item' ? (
-                filtered
-                  .slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-                  .map((row) => (
-                    <tr
-                      key={row.id}
-                      className="border-b border-line last:border-b-0 hover:bg-page/50"
-                    >
-                      <td className="px-4 py-3">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.has(row.id)}
-                          onChange={() => toggleSelect(row.id)}
-                          className="size-4 accent-primary"
-                          aria-label={`Select ${row.item_name}`}
-                        />
-                      </td>
-                      <td className="px-4 py-3 font-medium text-ink">
-                        {row.item_name}
-                      </td>
-                      <td className="px-4 py-3 text-muted">
-                        {row.category_name}
-                      </td>
-                      <td className="px-4 py-3 text-ink">
-                        {row.commission_type}
-                      </td>
-                      <td className="px-4 py-3 text-ink">
-                        {row.commission_value ?? '—'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end">
-                          <RowActionButton
-                            label="Edit"
-                            onClick={() => setEditing({ kind: 'item', row })}
-                          >
-                            <Pencil size={15} />
-                          </RowActionButton>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
               ) : (
-                addonFiltered
-                  .slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-                  .map((row) => (
+                pageRows.map((row) => {
+                  const name = 'item_name' in row ? row.item_name : row.addon_name
+                  const sub = 'item_name' in row ? row.category_name : row.group_name
+                  const type = row.commission_type
+                  const value = row.commission_value
+                  const hasValue = value !== null && value !== '' && type !== 'Not Configured'
+                  const shown = !hasValue
+                    ? '—'
+                    : type === 'Percentage'
+                      ? `${value}%`
+                      : type === 'Fixed'
+                        ? `₹${value}`
+                        : String(value)
+                  return (
                     <tr
                       key={row.id}
-                      className="border-b border-line last:border-b-0 hover:bg-page/50"
+                      className={`border-b border-line transition-colors last:border-b-0 ${
+                        selectedIds.has(row.id) ? 'bg-primary/5' : 'hover:bg-page/60'
+                      }`}
                     >
                       <td className="px-4 py-3">
                         <input
@@ -406,31 +440,47 @@ export default function SetItemCommission() {
                           checked={selectedIds.has(row.id)}
                           onChange={() => toggleSelect(row.id)}
                           className="size-4 accent-primary"
-                          aria-label={`Select ${row.addon_name}`}
+                          aria-label={`Select ${name}`}
                         />
                       </td>
-                      <td className="px-4 py-3 font-medium text-ink">
-                        {row.addon_name}
+                      <td className="px-4 py-3 font-semibold text-ink">{name}</td>
+                      <td className="px-4 py-3 text-muted">{sub}</td>
+                      <td className="px-4 py-3">
+                        <Badge
+                          size="md"
+                          dot
+                          variant={
+                            type === 'Percentage'
+                              ? 'primary'
+                              : type === 'Fixed'
+                                ? 'success'
+                                : 'neutral'
+                          }
+                        >
+                          {type}
+                        </Badge>
                       </td>
-                      <td className="px-4 py-3 text-muted">{row.group_name}</td>
-                      <td className="px-4 py-3 text-ink">
-                        {row.commission_type}
-                      </td>
-                      <td className="px-4 py-3 text-ink">
-                        {row.commission_value ?? '—'}
+                      <td
+                        className={`px-4 py-3 text-right font-semibold tabular-nums ${
+                          hasValue ? 'text-ink' : 'text-muted'
+                        }`}
+                      >
+                        {shown}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end">
                           <RowActionButton
                             label="Edit"
-                            onClick={() => setEditing({ kind: 'addon', row })}
+                            boxed
+                            onClick={() => setEditing({ kind: tab, row })}
                           >
                             <Pencil size={15} />
                           </RowActionButton>
                         </div>
                       </td>
                     </tr>
-                  ))
+                  )
+                })
               )}
             </tbody>
           </table>

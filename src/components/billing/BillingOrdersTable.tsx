@@ -9,11 +9,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { AllOrderRow } from '../../mocks/allOrdersData'
-import {
-  STATUS_DOT,
-  STATUS_LEGEND_LABEL,
-  STATUS_PILL,
-} from '../../utils/billingOrderStatus'
+import { orderStatusView } from '../../utils/billingOrderStatus'
 import { formatINR } from '../../utils/format'
 import { isUnpaid } from '../../utils/orderStatus'
 import { Table, type Column } from '../common/Table'
@@ -128,14 +124,17 @@ export function BillingOrdersTable({
     {
       key: 'status',
       header: 'Status',
-      render: (row) => (
-        <span
-          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_PILL[row.status]}`}
-        >
-          <span className={`size-1.5 rounded-full ${STATUS_DOT[row.status]}`} />
-          {STATUS_LEGEND_LABEL[row.status]}
-        </span>
-      ),
+      render: (row) => {
+        const view = orderStatusView(row)
+        return (
+          <span
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${view.pill}`}
+          >
+            <span className={`size-1.5 rounded-full ${view.dot}`} />
+            {view.label}
+          </span>
+        )
+      },
     },
     {
       key: 'payment',
@@ -204,9 +203,9 @@ export function BillingOrdersTable({
         const due = row.balanceDue ?? 0
         return (
           <div className="flex items-center justify-end gap-1.5">
-            {isUnpaid(row.status) ? (
+            {row.status !== 'Cancelled' ? (
               <IconAction
-                label="Open bill to pay"
+                label={isUnpaid(row.status) ? 'Open bill to pay' : 'Open bill'}
                 tone="primary"
                 onClick={() => onOpenInBilling(row)}
               >

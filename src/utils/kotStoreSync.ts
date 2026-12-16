@@ -38,8 +38,20 @@ const PAGE_SIZE = 100
  * **without pruning**, so a screen that loses connectivity degrades to stale
  * rather than blank.
  */
-export async function syncKotStoreFromServer(outletId: string): Promise<boolean> {
-  if (!outletId) return false
+// Several screens/effects ask for this at once (mount + rail-open + interval);
+// each run pages through every KOT, so callers share one run per outlet.
+const inflightSync = new Map<string, Promise<boolean>>()
+
+export function syncKotStoreFromServer(outletId: string): Promise<boolean> {
+  if (!outletId) return Promise.resolve(false)
+  const pending = inflightSync.get(outletId)
+  if (pending) return pending
+  const run = runKotSync(outletId).finally(() => inflightSync.delete(outletId))
+  inflightSync.set(outletId, run)
+  return run
+}
+
+async function runKotSync(outletId: string): Promise<boolean> {
   const known = new Map(loadAllKotTickets().map((ticket) => [ticket.id, ticket]))
   const openIds = new Set<string>()
   let changed = false

@@ -1,4 +1,5 @@
 import type { AuthUser } from '../services/authService'
+import { isAdminUser } from './isAdmin'
 
 /** Outlet permission that grants access to every gated screen (hybrid gate). */
 export const OUTLET_GATE_PERMISSION = 'outlets.view_outlet'
@@ -61,6 +62,20 @@ export function isCashierUser(user: AuthUser | null | undefined): boolean {
   const roleName = user.role?.name?.trim().toLowerCase()
   if (roleCode === 'cashier' || roleName === 'cashier') return true
   return user.groups.some((group) => group.trim().toLowerCase() === 'cashier')
+}
+
+/**
+ * True for a Billing User (role code/name or outlet group `Billing User`) who is
+ * not also an Admin. Such a user always lands on `/billing`, even if their group
+ * was given the dashboard right (`outlets.view_outlet`), which would otherwise
+ * send them to `/dashboard`.
+ */
+export function isBillingUser(user: AuthUser | null | undefined): boolean {
+  if (!user || isAdminUser(user)) return false
+  const roleCode = user.role?.code?.trim().toLowerCase()
+  const roleName = user.role?.name?.trim().toLowerCase()
+  if (roleCode === 'billing' || roleName === 'billing user') return true
+  return user.groups.some((group) => group.trim().toLowerCase() === 'billing user')
 }
 
 /**
@@ -156,6 +171,7 @@ export function homePathFor(
   permissions: string[],
   user?: AuthUser | null,
 ): string {
+  if (isBillingUser(user) && permissions.includes(BILLING_RIGHT_CODENAME)) return '/billing'
   if (permissions.includes(OUTLET_GATE_PERMISSION)) return '/dashboard'
   // A captain is denied the billing right but holds the captain-order right:
   // the floor plan in captain mode is the only screen that suits them.

@@ -54,6 +54,8 @@ export interface OnlineOrder {
   rejection_reason: string
   cancel_reason: string
   has_pos_order: boolean
+  /** The POS bill this order became on accept. */
+  order_id: string | null
 }
 
 export interface RejectionReason {

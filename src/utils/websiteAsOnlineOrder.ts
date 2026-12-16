@@ -65,5 +65,6 @@ export function websiteAsOnlineOrder(order: WebsiteOrder): OnlineOrder {
     rejection_reason: order.reject_reason,
     cancel_reason: '',
     has_pos_order: false,
+    order_id: order.order_id ?? null,
   }
 }

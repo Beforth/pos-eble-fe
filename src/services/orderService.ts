@@ -36,6 +36,8 @@ export interface OrderDto {
   customer_name: string
   customer_phone: string
   customer: string | null
+  /** Status of the website/app order this bill came from; blank for any other bill. */
+  website_status?: string
   special_note: string
   payment_type: string
   my_amount: string
@@ -727,6 +729,20 @@ export async function cancelOrderApi(
   )
 }
 
+/**
+ * Ask to print an accepted online order's bill and KOT on this screen. Returns the
+ * order (with its KOTs) for the first screen to ask, while the outlet's auto-print
+ * switch is on, and null for every other screen, so a second open POS never prints it.
+ */
+export async function claimAutoPrintApi(outletId: string, id: string): Promise<OrderDto | null> {
+  const res = await jsonRequest<{ claimed: boolean; order: OrderDto | null }>(
+    ordersPath(outletId, `/orders/${id}/auto-print-claim/`),
+    'POST',
+    {},
+  )
+  return res.claimed ? res.order : null
+}
+
 export async function reprintOrderApi(outletId: string, id: string): Promise<OrderDto> {
   return jsonRequest<OrderDto>(
     ordersPath(outletId, `/orders/${id}/reprint/`),
@@ -1407,6 +1423,7 @@ export function toAllOrderRow(dto: OrderDto | OrderEventData): AllOrderRow {
       ? formatOrderListTimestamp(dto.created_at)
       : formatOrderListTimestamp(new Date().toISOString()),
     balanceDue: Number(dto.balance_due ?? 0),
+    websiteStatus: dto.website_status || undefined,
     createdAt: dto.created_at ? new Date(dto.created_at).getTime() : Date.now(),
     paymentType: (dto.payment_type ?? '').trim(),
     source: (dto.source ?? '').trim().toLowerCase(),

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Eye, FileText, FolderOpen, Plus, Trash2, X } from 'lucide-react'
+import { ExternalLink, FileText, ImageIcon, Plus, Trash2, Upload } from 'lucide-react'
+import { Badge } from '../components/common/Badge'
 import { MenuPageShell } from '../components/layout/MenuPageShell'
 import { PrimaryButton } from '../components/menu/MenuActionButtons'
 import { UploadPhysicalMenuModal } from '../components/menu/UploadPhysicalMenuModal'
@@ -18,6 +19,14 @@ function formatUploadedAt(value: string) {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+/** File name and extension from the stored URL. */
+function fileInfo(url: string | null) {
+  if (!url) return { name: 'Physical Menu', ext: '' }
+  const last = decodeURIComponent(url.split('?')[0].split('/').pop() ?? '')
+  const ext = last.includes('.') ? last.split('.').pop()!.toUpperCase() : ''
+  return { name: last || 'Physical Menu', ext }
 }
 
 export default function PhysicalMenu() {
@@ -95,85 +104,86 @@ export default function PhysicalMenu() {
       }
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-ink sm:text-lg">
-          Here Are All The Menus That You Have Uploaded
-        </h2>
+        <div>
+          <h2 className="text-base font-bold text-ink sm:text-lg">Physical Menu</h2>
+          <p className="text-xs text-muted">
+            The menu file you upload here is what customers see and can print.
+          </p>
+        </div>
         <PrimaryButton onClick={() => setUploadOpen(true)}>
           <Plus size={15} />
           Add File
         </PrimaryButton>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-line bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-        {loading ? (
-          <div className="flex min-h-[420px] flex-col items-center justify-center px-6 py-16 text-center">
-            <p className="text-sm text-muted">Loading...</p>
-          </div>
-        ) : menu ? (
-          <ul className="divide-y divide-line">
-            <li className="flex items-center gap-3 px-4 py-3.5 hover:bg-page/60">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <FileText size={18} />
-              </span>
-              <div className="min-w-0 flex-1">
-                {menu.url ? (
-                  <a
-                    href={menu.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block truncate text-sm font-semibold text-primary hover:underline"
-                  >
-                    {menu.url}
-                  </a>
-                ) : (
-                  <p className="truncate text-sm font-semibold text-ink">
-                    Physical Menu
+      {loading ? (
+        <div className="flex min-h-[320px] items-center justify-center rounded-xl border border-line bg-card text-sm text-muted">
+          Loading...
+        </div>
+      ) : menu ? (
+        (() => {
+          const { name, ext } = fileInfo(menu.url)
+          const isImage = ['JPG', 'JPEG', 'PNG'].includes(ext)
+          return (
+            <div className="overflow-hidden rounded-xl border border-line bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  {isImage ? <ImageIcon size={26} /> : <FileText size={26} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-sm font-semibold text-ink">{name}</p>
+                    {ext ? <Badge variant="neutral">{ext}</Badge> : null}
+                    <Badge variant="success" dot>
+                      Live
+                    </Badge>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Uploaded {formatUploadedAt(menu.uploaded_at)}
                   </p>
-                )}
-                <p className="text-xs text-muted">
-                  Uploaded {formatUploadedAt(menu.uploaded_at)}
-                </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {menu.url ? (
+                    <a
+                      href={menu.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-card px-3 text-sm font-medium text-ink hover:border-primary hover:text-primary"
+                    >
+                      <ExternalLink size={14} />
+                      Open
+                    </a>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-card px-3 text-sm font-medium text-ink hover:border-primary hover:text-primary"
+                  >
+                    <Trash2 size={14} />
+                    Delete
+                  </button>
+                </div>
               </div>
-              {menu.url ? (
-                <a
-                  href={menu.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-primary/10 hover:text-primary"
-                  aria-label="View physical menu"
-                  data-tooltip="View physical menu"
-                  title="View physical menu"
-                >
-                  <Eye size={16} />
-                </a>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-primary/10 hover:text-primary"
-                aria-label="Delete physical menu"
-                data-tooltip="Delete physical menu"
-              >
-                <Trash2 size={15} />
-              </button>
-            </li>
-          </ul>
-        ) : (
-          <div className="flex min-h-[420px] flex-col items-center justify-center px-6 py-16 text-center">
-            <span className="relative mb-5 text-muted">
-              <FolderOpen
-                size={72}
-                strokeWidth={1.25}
-                className="text-muted/70"
-              />
-              <span className="absolute -bottom-1 -left-2 flex size-7 items-center justify-center rounded-full border-2 border-card bg-muted text-white">
-                <X size={14} strokeWidth={3} />
-              </span>
-            </span>
-            <p className="text-base font-semibold text-ink">No Record Found</p>
+            </div>
+          )
+        })()
+      ) : (
+        <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-card px-6 py-16 text-center">
+          <span className="mb-4 flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Upload size={28} strokeWidth={1.75} />
+          </span>
+          <p className="text-base font-semibold text-ink">No physical menu uploaded</p>
+          <p className="mt-1 max-w-sm text-sm text-muted">
+            Upload a JPG, PNG or PDF (max 15MB) of your printed menu.
+          </p>
+          <div className="mt-5">
+            <PrimaryButton onClick={() => setUploadOpen(true)}>
+              <Plus size={15} />
+              Add File
+            </PrimaryButton>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <UploadPhysicalMenuModal
         open={uploadOpen}
