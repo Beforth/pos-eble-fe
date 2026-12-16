@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Clock3, Loader2, MapPin, Phone, StickyNote, Truck, X } from 'lucide-react'
+import { Bike, Check, Clock3, Loader2, MapPin, Phone, StickyNote, Truck, X } from 'lucide-react'
 import { AggregatorLogo } from '../common/AggregatorLogo'
 import { Badge } from '../common/Badge'
 import { BrandLogo } from '../brand/BrandLogo'
@@ -9,6 +9,7 @@ import type {
   RejectionReason,
 } from '../../services/onlineOrderApi'
 import type { WebsiteOrder } from '../../services/websiteOrderApi'
+import { RIDER_STATUS_LABEL, type DeliveryBooking } from '../../services/deliveryService'
 
 const PREP_CHOICES = [10, 15, 20, 30, 45, 60]
 const MAX_PREP = 300
@@ -426,6 +427,33 @@ interface WebsiteOrderCardProps {
   onReject: (order: WebsiteOrder, reasonId: number) => void
   onOutForDelivery: (order: WebsiteOrder) => void
   onDelivered: (order: WebsiteOrder) => void
+  /** Opens the rider details (track, cancel, fix the pin). The rider itself is booked automatically. */
+  onRiderDetails?: (order: WebsiteOrder) => void
+}
+
+/** What the automatic Mangwale booking did; a tap opens the details. */
+function RiderStatus({ rider, onOpen }: { rider: DeliveryBooking; onOpen: () => void }) {
+  const failed = rider.status === 'failed'
+  const text = failed
+    ? `Rider not booked${rider.error_message ? `: ${rider.error_message}` : ''}`
+    : rider.status === 'cancelled'
+      ? 'Rider cancelled'
+      : rider.rider?.name
+        ? `Rider: ${rider.rider.name}${rider.rider.phone ? ` · ${rider.rider.phone}` : ''}`
+        : (RIDER_STATUS_LABEL[rider.provider_status] ??
+          (rider.status === 'pending' ? 'Booking a rider…' : 'Rider booked'))
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`flex w-full cursor-pointer items-start gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-xs ${
+        failed ? 'border-danger/40 bg-danger/5 text-danger' : 'border-line bg-page text-ink'
+      }`}
+    >
+      <Bike size={14} className="mt-px shrink-0" />
+      <span>{text}</span>
+    </button>
+  )
 }
 
 /** A first-party website order: same card frame as the Wera orders, no Wera-only fields. */
@@ -439,6 +467,7 @@ export function WebsiteOrderCard({
   onReject,
   onOutForDelivery,
   onDelivered,
+  onRiderDetails,
 }: WebsiteOrderCardProps) {
   const waiting = order.status === 'received'
   const left = waiting ? websiteCountdown(order.auto_accept_at, now) : null
@@ -580,11 +609,14 @@ export function WebsiteOrderCard({
           {order.status === 'rejected' && order.reject_reason && (
             <p>Rejected: {order.reject_reason}</p>
           )}
+          {order.rider && onRiderDetails && (
+            <RiderStatus rider={order.rider} onOpen={() => onRiderDetails(order)} />
+          )}
           {(order.status === 'accepted' ||
             order.status === 'preparing' ||
             order.status === 'ready' ||
             order.status === 'out_for_delivery') && (
-            <div className="!mt-auto flex justify-end gap-2 pt-2">
+            <div className="!mt-auto flex flex-wrap justify-end gap-2 pt-2">
               {order.order_type !== 'takeaway' && order.status !== 'out_for_delivery' && (
                 <button
                   type="button"

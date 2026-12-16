@@ -268,7 +268,7 @@ export default function BillingPrinters() {
                         <Pencil size={16} />
                       </button>
                     ) : null}
-                    {canManage && !ebill ? (
+                    {canManage ? (
                       <button
                         type="button"
                         aria-label={`Remove ${printer.name}`}

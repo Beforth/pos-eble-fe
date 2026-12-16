@@ -54,9 +54,13 @@ function authToken(): string | undefined {
   return localStorage.getItem(AUTH_TOKEN_KEY) ?? undefined
 }
 
-/** List all users. Requires the accounts.view_user permission. */
-export async function listUsersApi(): Promise<UserSummary[]> {
-  return apiRequest<UserSummary[]>('/api/v1/accounts/users/', {
+/**
+ * List users of the active outlet. Requires the accounts.view_user permission.
+ * `outlet` (Super Admin only): an encrypted outlet id, or 'all', to list another outlet.
+ */
+export async function listUsersApi(outlet?: string): Promise<UserSummary[]> {
+  const query = outlet ? `?outlet=${encodeURIComponent(outlet)}` : ''
+  return apiRequest<UserSummary[]>(`/api/v1/accounts/users/${query}`, {
     method: 'GET',
     token: authToken(),
   })

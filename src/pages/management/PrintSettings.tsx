@@ -86,6 +86,7 @@ export default function PrintSettings({ standalone = false }: { standalone?: boo
   const [barcodeBoth, setBarcodeBoth] = useState(false)
 
   const [printKotOnBill, setPrintKotOnBill] = useState(true)
+  const [autoPrintOnline, setAutoPrintOnline] = useState(true)
   const [printOnlyModifiedKot, setPrintOnlyModifiedKot] = useState(false)
   const [printOnlyModifiedItems, setPrintOnlyModifiedItems] = useState(false)
   const [printCancelledKot, setPrintCancelledKot] = useState(false)
@@ -119,6 +120,8 @@ export default function PrintSettings({ standalone = false }: { standalone?: boo
       setBarcodeBoth(Boolean(value.show_order_barcode_bill_kot))
     if (value.print_kot_on_print_bill != null)
       setPrintKotOnBill(Boolean(value.print_kot_on_print_bill))
+    if (value.auto_print_online_orders != null)
+      setAutoPrintOnline(Boolean(value.auto_print_online_orders))
     if (value.print_only_modified_kot != null)
       setPrintOnlyModifiedKot(Boolean(value.print_only_modified_kot))
     if (value.print_only_modified_items_kot != null)
@@ -168,6 +171,7 @@ export default function PrintSettings({ standalone = false }: { standalone?: boo
     const payload: OutletSettingsRecord = {
       show_order_barcode_bill_kot: barcodeBoth,
       print_kot_on_print_bill: printKotOnBill,
+      auto_print_online_orders: autoPrintOnline,
       print_only_modified_kot: printOnlyModifiedKot,
       print_only_modified_items_kot: printOnlyModifiedItems,
       print_cancelled_kot: printCancelledKot,
@@ -242,6 +246,12 @@ export default function PrintSettings({ standalone = false }: { standalone?: boo
               onChange={setPrintKotOnBill}
               label="Print KOT on Print Bill"
               help="This setting will only work when the print bill action is initiated for the first time, for the reprint of KOT, the user must do that from KOT listing in the PoS."
+            />
+            <CheckRow
+              checked={autoPrintOnline}
+              onChange={setAutoPrintOnline}
+              label="Auto-print online orders"
+              help="When an online order (Zomato, Swiggy, the food app or the website) is accepted, print its bill and KOT on the POS screen that is open. Only one screen prints each order."
             />
             <CheckRow
               checked={printOnlyModifiedKot}

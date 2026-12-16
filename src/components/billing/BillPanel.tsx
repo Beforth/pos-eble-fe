@@ -212,6 +212,8 @@ interface BillPanelProps {
   }) => void
   onClearItems?: () => void
   onAction: (action: string, charges?: BillChargesSnapshot) => void
+  /** A save or KOT is in flight: the action buttons wait instead of saving again. */
+  actionsBusy?: boolean
   /** Set when a running bill is open: shows Cancel in place of Hold. */
   onCancelOrder?: () => void
   onSettleSave?: (
@@ -280,9 +282,9 @@ export function BillPanel({
   customerFormOpen,
   customerErrors,
   onOrderTypeChange,
-  subOrderTypes = [],
-  subOrderType = '',
-  onSubOrderTypeChange,
+  // subOrderTypes = [],
+  // subOrderType = '',
+  // onSubOrderTypeChange,
   onPaymentChange,
   otherPaymentType,
   cardOption = '',
@@ -298,6 +300,7 @@ export function BillPanel({
   onRemoveKotItem,
   onClearItems,
   onAction,
+  actionsBusy = false,
   onCancelOrder,
   onSettleSave,
   onCustomerChange,
@@ -777,6 +780,7 @@ export function BillPanel({
         })}
       </div>
 
+      {/* Sub order type dropdown - disabled for now
       {subOrderTypes.length > 0 && onSubOrderTypeChange ? (
         <div className="border-b border-line px-2 py-2">
           <select
@@ -794,6 +798,7 @@ export function BillPanel({
           </select>
         </div>
       ) : null}
+      */}
 
       {/* Quick tools */}
       <div className="relative flex items-center gap-1.5 border-b border-line px-2 py-2">
@@ -1811,6 +1816,7 @@ export function BillPanel({
               <button
                 key={action.id}
                 type="button"
+                disabled={actionsBusy && action.id !== 'Cancel'}
                 aria-label={
                   action.id === 'Hold'
                     ? 'Put current order on hold'
@@ -1857,7 +1863,7 @@ export function BillPanel({
                   }
                   onAction(action.id, chargesSnapshot())
                 }}
-                className={`inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-[10px] font-semibold leading-tight sm:text-xs ${
+                className={`inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-[10px] font-semibold leading-tight disabled:cursor-wait disabled:opacity-60 sm:text-xs ${
                   action.id === 'Hold' || action.id === 'Cancel'
                     ? 'border border-primary bg-card text-primary hover:bg-primary/5'
                     : 'bg-primary text-white hover:bg-primary-hover'

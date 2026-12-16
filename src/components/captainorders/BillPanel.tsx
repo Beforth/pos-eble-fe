@@ -178,6 +178,8 @@ interface BillPanelProps {
   }) => void
   onClearItems?: () => void
   onAction: (action: string, charges?: BillChargesSnapshot) => void
+  /** A save or KOT is in flight: the action buttons wait instead of saving again. */
+  actionsBusy?: boolean
   onSettleSave?: (
     amount: number,
     due?: number,
@@ -254,6 +256,7 @@ export function BillPanel({
   onRemoveKotItem,
   onClearItems,
   onAction,
+  actionsBusy = false,
   onSettleSave,
   onCustomerChange,
   onCustomerFormOpenChange,
@@ -1675,8 +1678,9 @@ export function BillPanel({
                     ? 'Put current order on hold'
                     : action.label
                 }
+                disabled={actionsBusy}
                 onClick={() => onAction(action.id, chargesSnapshot())}
-                className={`inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-[11px] font-semibold leading-tight sm:text-xs ${
+                className={`inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-[11px] font-semibold leading-tight disabled:cursor-wait disabled:opacity-60 sm:text-xs ${
                   action.id === 'Hold'
                     ? 'border border-primary bg-card text-primary hover:bg-primary/5'
                     : 'bg-primary text-white hover:bg-primary-hover'

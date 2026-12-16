@@ -13,6 +13,8 @@ interface FinalBillCustomerModalProps {
   tableNo: string
   confirmLabel?: string
   initial?: Partial<FinalBillCustomer>
+  /** The bill is being saved: the confirm button waits instead of saving again. */
+  busy?: boolean
   onClose: () => void
   onConfirm: (customer: FinalBillCustomer) => void
 }
@@ -40,6 +42,7 @@ export function FinalBillCustomerModal({
   tableNo,
   confirmLabel = 'Print Bill',
   initial,
+  busy = false,
   onClose,
   onConfirm,
 }: FinalBillCustomerModalProps) {
@@ -220,7 +223,8 @@ export function FinalBillCustomerModal({
           <button
             type="button"
             onClick={handleConfirm}
-            className="h-9 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
+            disabled={busy}
+            className="h-9 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60"
           >
             {confirmLabel}
           </button>

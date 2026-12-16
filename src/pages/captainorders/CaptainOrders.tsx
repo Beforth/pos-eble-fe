@@ -1823,7 +1823,31 @@ export default function CaptainOrders() {
     setFinalBillOpen(true)
   }
 
-  async function handleAction(
+  // One save at a time. Saving takes several requests, and on a slow connection
+  // the cart stays on screen meanwhile, so every extra tap used to punch the
+  // order or KOT again. A lock older than SAVE_LOCK_MS is ignored so a stuck
+  // request can never leave the buttons dead.
+  const SAVE_LOCK_MS = 20_000
+  const actionLock = useRef(0)
+  const [actionBusy, setActionBusy] = useState(false)
+
+  async function withActionLock(run: () => Promise<unknown>) {
+    if (actionLock.current && Date.now() - actionLock.current < SAVE_LOCK_MS) return
+    actionLock.current = Date.now()
+    setActionBusy(true)
+    try {
+      await run()
+    } finally {
+      actionLock.current = 0
+      setActionBusy(false)
+    }
+  }
+
+  function handleAction(action: string, charges?: BillChargesSnapshot) {
+    return withActionLock(() => runAction(action, charges))
+  }
+
+  async function runAction(
     action: string,
     charges?: BillChargesSnapshot,
   ) {
@@ -2007,7 +2031,10 @@ export default function CaptainOrders() {
           setFinalBillOpen(false)
           setPendingCharges(null)
         }}
-        onConfirm={(info) => settleTableBill(finalBillAction, info)}
+        busy={actionBusy}
+        onConfirm={(info) =>
+          withActionLock(() => settleTableBill(finalBillAction, info))
+        }
       />
 
       <DummyBillModal
@@ -2462,7 +2489,10 @@ export default function CaptainOrders() {
               setLines([])
               showToast('All items removed')
             }}
-            onSettleSave={finalizeTableSettlement}
+            onSettleSave={(amount, due, charges) =>
+              withActionLock(() => finalizeTableSettlement(amount, due, charges))
+            }
+            actionsBusy={actionBusy}
             onAction={handleAction}
             onCustomerChange={(next) => {
               setCustomer(next)

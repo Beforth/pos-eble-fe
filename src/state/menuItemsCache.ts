@@ -26,19 +26,22 @@ async function loadAllPages(
   outletId: string,
   categoryId?: string,
 ): Promise<Item[]> {
-  const items: Item[] = []
-  for (let page = 1; ; page += 1) {
-    const res = await listItemsApi(
+  const pageOf = (page: number) =>
+    listItemsApi(
       outletId,
       categoryId
         ? { category_id: categoryId, page, page_size: PAGE_SIZE }
         : { page, page_size: PAGE_SIZE },
     )
-    items.push(...res.results)
-    if (items.length >= (res.count ?? 0)) break
-    if (!res.next) break
-  }
-  return items
+  // Page 1 tells how many pages there are; the rest load side by side instead
+  // of one round trip after another (the menu is the slowest screen to open).
+  const first = await pageOf(1)
+  const pages = Math.ceil((first.count ?? 0) / PAGE_SIZE)
+  if (pages <= 1 || !first.next) return first.results
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => pageOf(i + 2)),
+  )
+  return [first.results, ...rest.map((r) => r.results)].flat()
 }
 
 export async function fetchCategoryItemsCached(
@@ -66,11 +69,33 @@ export async function fetchAllItemsCached(
   const request = loadAllPages(outletId)
     .then((items) => {
       cache.set(key, { items, loadedAt: Date.now() })
+      saveStoredItems(outletId, items)
       return items
     })
     .finally(() => inflight.delete(key))
   inflight.set(key, request)
   return request
+}
+
+// The last full menu is kept on this device so the billing screen can paint it
+// at once on the next open, then replace it with the fresh list.
+const storeKey = (outletId: string) => `rajubhai.menuItems.${outletId}`
+
+export function peekStoredItems(outletId: string): Item[] | null {
+  try {
+    const raw = localStorage.getItem(storeKey(outletId))
+    return raw ? (JSON.parse(raw) as Item[]) : null
+  } catch {
+    return null
+  }
+}
+
+function saveStoredItems(outletId: string, items: Item[]): void {
+  try {
+    localStorage.setItem(storeKey(outletId), JSON.stringify(items))
+  } catch {
+    // Storage full or blocked: the menu still loads from the server.
+  }
 }
 
 export function invalidateMenuItems(

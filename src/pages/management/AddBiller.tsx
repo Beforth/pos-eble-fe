@@ -15,6 +15,7 @@ import {
   OutlineButton,
   PrimaryButton,
 } from '../../components/menu/MenuActionButtons'
+import { useAuth } from '../../auth/AuthContext'
 import { useRoles } from '../../state/RoleContext'
 
 type FormTab = 'basic' | 'permissions'
@@ -89,6 +90,8 @@ export default function AddBiller() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const { outletId } = useAuth()
+  const [roleHint, setRoleHint] = useState('')
   const [editInitial, setEditInitial] = useState<BillerPermissionsValue | null>(
     null,
   )
@@ -143,9 +146,11 @@ export default function AddBiller() {
         setDiscountValue(
           user.discount_value != null ? String(user.discount_value) : '',
         )
-        setEditInitial({
-          group: user.memberships?.[0]?.groups?.[0] ?? '',
-        })
+        const membership =
+          user.memberships?.find((m) => m.outlet_id === outletId) ??
+          user.memberships?.[0]
+        setEditInitial({ group: membership?.groups?.[0] ?? '' })
+        setRoleHint(user.role?.name ?? '')
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -159,7 +164,7 @@ export default function AddBiller() {
     return () => {
       cancelled = true
     }
-  }, [id])
+  }, [id, outletId])
 
   function validate(): boolean {
     const next: Record<string, string> = {}
@@ -493,6 +498,7 @@ export default function AddBiller() {
       ) : (
         <BillerPermissionsPanel
           initial={editInitial}
+          roleHint={roleHint}
           onChange={setPanelValue}
         />
       )}

@@ -77,6 +77,55 @@ function dismissToast(toast: HTMLElement): void {
   }, EXIT_MS)
 }
 
+export interface ToastAction {
+  label: string
+  /** Looks like a secondary (outlined) button. */
+  secondary?: boolean
+  /** Runs on click; buttons stay disabled until a returned promise settles. */
+  onClick?: () => void | Promise<void>
+  /** Clicking shows these instead (with a Back button), e.g. a list of reasons. */
+  choices?: Array<{ label: string; onClick: () => void | Promise<void> }>
+}
+
+function actionButton(label: string, secondary: boolean | undefined, run: () => void) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = `toast__action${secondary ? ' toast__action--secondary' : ''}`
+  button.textContent = label
+  button.addEventListener('click', (event) => {
+    event.stopPropagation()
+    run()
+  })
+  return button
+}
+
+/** Fills `row` with the toast's buttons; a button with choices swaps in its choices. */
+function renderActions(row: HTMLElement, actions: ToastAction[]) {
+  const guard = async (work?: () => void | Promise<void>) => {
+    const buttons = row.querySelectorAll('button')
+    buttons.forEach((b) => (b.disabled = true))
+    try {
+      await work?.()
+    } finally {
+      buttons.forEach((b) => (b.disabled = false))
+    }
+  }
+  row.replaceChildren(
+    ...actions.map((action) =>
+      actionButton(action.label, action.secondary, () => {
+        const { choices } = action
+        if (!choices) return void guard(action.onClick)
+        row.replaceChildren(
+          ...choices.map((choice) =>
+            actionButton(choice.label, true, () => void guard(choice.onClick)),
+          ),
+          actionButton('Back', true, () => renderActions(row, actions)),
+        )
+      }),
+    ),
+  )
+}
+
 export function showToast(
   titleOrMessage: string,
   subtitleOrType?: string,
@@ -85,10 +134,18 @@ export function showToast(
   position?: 'top-center',
   /** Makes the whole toast clickable (the toast closes after the click). */
   onClick?: () => void,
-): void {
+  options?: {
+    /** Buttons under the message. */
+    actions?: ToastAction[]
+    /** Extra lines under the message, e.g. the items of an order. */
+    lines?: string[]
+    /** Never auto-dismiss (for alerts that must be answered). */
+    sticky?: boolean
+  },
+): () => void {
   const center = position === 'top-center'
   const container = ensureContainer(center)
-  if (!container) return
+  if (!container) return () => {}
 
   const title = titleOrMessage || ''
   let subtitle = ''
@@ -145,11 +202,32 @@ export function showToast(
     })
   }
 
+  const msg = toast.querySelector<HTMLElement>('.toast__msg')
+  if (msg && options?.lines?.length) {
+    const list = document.createElement('ul')
+    list.className = 'toast__lines'
+    options.lines.forEach((line) => {
+      const li = document.createElement('li')
+      li.textContent = line
+      list.appendChild(li)
+    })
+    msg.appendChild(list)
+  }
+  if (msg && options?.actions?.length) {
+    const row = document.createElement('div')
+    row.className = 'toast__actions'
+    renderActions(row, options.actions)
+    msg.appendChild(row)
+  }
+
   container.appendChild(toast)
-  window.setTimeout(
-    () => dismissToast(toast),
-    center ? CENTER_DISMISS_MS : AUTO_DISMISS_MS,
-  )
+  if (!options?.sticky) {
+    window.setTimeout(
+      () => dismissToast(toast),
+      center ? CENTER_DISMISS_MS : AUTO_DISMISS_MS,
+    )
+  }
+  return () => dismissToast(toast)
 }
 
 export function showSuccess(message: string): void {

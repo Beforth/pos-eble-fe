@@ -236,6 +236,11 @@ export function TopBar({
                       <span className="min-w-0 flex-1 truncate">
                         {outlet.outlet_name}
                       </span>
+                      {outlet.is_active === false ? (
+                        <span className="shrink-0 rounded bg-page px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted">
+                          Inactive
+                        </span>
+                      ) : null}
                       {switching ? (
                         <Loader2
                           size={14}

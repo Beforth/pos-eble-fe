@@ -112,3 +112,11 @@
 /* Clickable toasts (new online order): show it is a button. */
 .toast--clickable { cursor: pointer; }
 .toast--clickable:hover { filter: brightness(0.97); }
+
+.toast__lines { margin: 6px 0 0; padding: 0; list-style: none; max-height: 9rem; overflow-y: auto; font-size: 13px; }
+.toast__lines li { padding: 2px 0; }
+.toast__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.toast__action { padding: 6px 16px; border: 1px solid var(--color-primary, #e11d2e); border-radius: 6px; background: var(--color-primary, #e11d2e); color: #fff; cursor: pointer; font-weight: 600; font-size: 13px; }
+.toast__action--secondary { background: transparent; color: inherit; border-color: currentColor; }
+.toast__action:hover { filter: brightness(.92); }
+.toast__action:disabled { opacity: .6; cursor: default; }

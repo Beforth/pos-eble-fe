@@ -36,6 +36,7 @@ import {
   OUTLET_GATE_PERMISSION,
   isCaptainOnly,
   isCashierRestrictedPath,
+  isBillingUser,
   isCashierUser,
   isKitchenOnly,
   resolveRequiredCodename,
@@ -273,6 +274,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // is the only screen that suits them — branch out before the list below.
     if (isCaptainOnly(permissions)) return CAPTAIN_TABLE_VIEW_PATH
     if (isKitchenOnly(permissions)) return '/screens'
+    // A Billing User always starts on the billing screen, never the dashboard.
+    if (isBillingUser(user) && canAccess('/billing')) return '/billing'
     // A cashier works from the order list, not the floor plan. canAccess is the
     // guard: `/all-orders` is a billing screen, so a cashier stripped of the
     // billing right must not be sent somewhere ProtectedRoute would refuse.
@@ -286,6 +289,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const switchOutlet = useCallback(
     async (targetOutletId: number) => {
       const summary = await switchOutletApi(targetOutletId)
+      // The server scopes by the outlet inside the token, so adopt the new one.
+      const activeToken = summary.access ?? token
+      if (summary.access && summary.refresh) {
+        localStorage.setItem(AUTH_TOKEN_KEY, summary.access)
+        localStorage.setItem(AUTH_REFRESH_KEY, summary.refresh)
+        setToken(summary.access)
+        setRefresh(summary.refresh)
+      }
       localStorage.setItem(AUTH_OUTLET_KEY, String(summary.outlet_id))
       if (summary.encrypted_id) {
         localStorage.setItem(AUTH_ENCRYPTED_OUTLET_KEY, summary.encrypted_id)
@@ -310,8 +321,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return next
       })
 
-      if (token) {
-        const perm = await fetchPermissionsApi(token)
+      if (activeToken) {
+        const perm = await fetchPermissionsApi(activeToken)
         localStorage.setItem(
           AUTH_PERMISSIONS_KEY,
           JSON.stringify(perm.permissions),

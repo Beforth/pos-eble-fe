@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import { fs } from '../../utils/printScale'
+import React, { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { type KotTicket } from '../../mocks/kotViewData'
 
@@ -69,6 +70,13 @@ export function KOTPrintTemplate({
   const [activeIdx, setActiveIdx] = useState(0)
   const last = slips.length - 1
 
+  // Printing can be asynchronous, so the latest onClose is read from a ref:
+  // a changing onClose must not restart the print.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
+
   useEffect(() => {
     if (!printing) return
     const timer = window.setTimeout(() => window.print(), 80)
@@ -79,14 +87,14 @@ export function KOTPrintTemplate({
       }
       setPrinting(false)
       setActiveIdx(0)
-      if (autoPrint) onClose()
+      if (autoPrint) onCloseRef.current()
     }
     window.addEventListener('afterprint', handleAfterPrint)
     return () => {
       window.clearTimeout(timer)
       window.removeEventListener('afterprint', handleAfterPrint)
     }
-  }, [printing, activeIdx, last, autoPrint, onClose])
+  }, [printing, activeIdx, last, autoPrint])
 
   const handlePrint = () => {
     setActiveIdx(0)
@@ -123,11 +131,11 @@ export function KOTPrintTemplate({
             z-index: auto !important;
           }
           @page {
-            size: 80mm auto;
+            size: 72mm auto;
             margin: 0;
           }
           html, body {
-            width: 80mm;
+            width: auto;
             margin: 0;
             padding: 0;
           }
@@ -141,9 +149,16 @@ export function KOTPrintTemplate({
             position: absolute !important;
             top: 0 !important;
             left: 0 !important;
-            width: 72mm !important;
-            margin: 0 4mm !important;
+            width: 100% !important;
+            margin: 0 !important;
             box-shadow: none !important;
+          }
+          /* The page is the printer's paper width (72mm); fill it instead of being squeezed in from 80mm. */
+          .kot-slip {
+            width: 100% !important;
+            box-sizing: border-box !important;
+            padding-left: 0.5mm !important;
+            padding-right: 0.5mm !important;
           }
           .no-print {
             display: none !important;
@@ -177,7 +192,7 @@ export function KOTPrintTemplate({
         <div style={{ textAlign: 'center', marginBottom: 1 }}>
           <div style={kotLabelStyle}>KITCHEN ORDER TICKET</div>
           {slip.label ? (
-            <div style={{ ...kotLabelStyle, fontSize: 18, marginTop: 0 }}>{slip.label}</div>
+            <div style={{ ...kotLabelStyle, fontSize: fs(18), marginTop: 0 }}>{slip.label}</div>
           ) : null}
         </div>
 
@@ -255,7 +270,7 @@ export function KOTPrintTemplate({
 
         <Divider />
 
-        <div style={{ textAlign: 'center', fontSize: 15 }}>
+        <div style={{ textAlign: 'center', fontSize: fs(15) }}>
           Total Items: {slip.totalQty}
         </div>
       </div>
@@ -292,7 +307,7 @@ const closeButtonStyle: React.CSSProperties = {
   top: 12,
   right: 12,
   padding: 6,
-  fontSize: 14,
+  fontSize: fs(14),
   fontWeight: 'bold',
   cursor: 'pointer',
   border: '1px solid #000',
@@ -305,7 +320,7 @@ const closeButtonStyle: React.CSSProperties = {
 
 const printButtonStyle: React.CSSProperties = {
   padding: '8px 16px',
-  fontSize: 14,
+  fontSize: fs(14),
   fontWeight: 'bold',
   cursor: 'pointer',
   border: '1px solid #000',
@@ -318,13 +333,13 @@ const ticketStyle: React.CSSProperties = {
   background: '#fff',
   color: '#000',
   padding: '6px 6px 4px 6px',
-  fontSize: 15,
+  fontSize: fs(15),
   lineHeight: 1.35,
   boxShadow: '0 0 4px rgba(0,0,0,0.3)',
 }
 
 const kotLabelStyle: React.CSSProperties = {
-  fontSize: 15,
+  fontSize: fs(15),
   fontWeight: 'bold',
   letterSpacing: 1,
   marginTop: 2,
@@ -333,7 +348,7 @@ const kotLabelStyle: React.CSSProperties = {
 const rowStyle: React.CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
-  fontSize: 15,
+  fontSize: fs(15),
 }
 
 const boldStyle: React.CSSProperties = {
@@ -346,20 +361,20 @@ const itemTableStyle: React.CSSProperties = {
 }
 
 const thStyle: React.CSSProperties = {
-  fontSize: 15,
+  fontSize: fs(15),
   borderBottom: '1px solid #000',
   paddingBottom: 1,
 }
 
 const itemNameStyle: React.CSSProperties = {
-  fontSize: 15,
+  fontSize: fs(15),
   fontWeight: 'bold',
   padding: '1px 0 0 0',
   verticalAlign: 'top',
 }
 
 const qtyStyle: React.CSSProperties = {
-  fontSize: 15,
+  fontSize: fs(15),
   fontWeight: 'bold',
   textAlign: 'center',
   padding: '1px 0 0 0',
@@ -368,7 +383,7 @@ const qtyStyle: React.CSSProperties = {
 }
 
 const noteStyle: React.CSSProperties = {
-  fontSize: 13.5,
+  fontSize: fs(13.5),
   fontStyle: 'italic',
   paddingLeft: 4,
   paddingBottom: 0,

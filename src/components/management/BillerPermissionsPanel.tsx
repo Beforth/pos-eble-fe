@@ -62,6 +62,8 @@ export interface BillerPermissionsValue {
 
 export interface BillerPermissionsPanelProps {
   initial?: BillerPermissionsValue | null
+  /** Role name; used as the group when the user has none and a group has that name. */
+  roleHint?: string
   onChange?: (value: BillerPermissionsValue) => void
 }
 
@@ -257,6 +259,7 @@ function seedStatesFromCodenames(
 
 export function BillerPermissionsPanel({
   initial,
+  roleHint,
   onChange,
 }: BillerPermissionsPanelProps = {}) {
   const [loading, setLoading] = useState(true)
@@ -329,8 +332,9 @@ export function BillerPermissionsPanel({
 
   useEffect(() => {
     if (!initial) return
-    setGroup(initial.group || NO_GROUP_LABEL)
-  }, [initial])
+    const roleGroup = roleHint && groupNames.includes(roleHint) ? roleHint : ''
+    setGroup(initial.group || roleGroup || NO_GROUP_LABEL)
+  }, [initial, roleHint, groupNames])
 
   const selectedCodenames = useMemo(
     () => computeSelectedCodenames(features, yesState, multiState, reportState),

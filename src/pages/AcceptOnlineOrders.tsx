@@ -26,6 +26,7 @@ import {
   WEBSITE_TAB_STATUSES,
   type WebsiteOrder,
 } from '../services/websiteOrderApi'
+import { MangwaleRiderDialog } from '../components/online-orders/MangwaleRiderDialog'
 import { subscribeToRail } from '../services/liveRailClient'
 import { useChrome } from '../state/ChromeContext'
 import { useOnlineOrders } from '../state/OnlineOrdersContext'
@@ -97,6 +98,8 @@ export default function AcceptOnlineOrders() {
   const [error, setError] = useState(false)
   const [reload, setReload] = useState(0)
   const [busyId, setBusyId] = useState<string | null>(null)
+  // The website/app order whose Mangwale rider dialog is open.
+  const [riderOrder, setRiderOrder] = useState<WebsiteOrder | null>(null)
   const [now, setNow] = useState(() => Date.now())
   // A source that is down is reported once, not on every 15 s poll.
   const failedSources = useRef({ wera: false, website: false })
@@ -474,6 +477,7 @@ export default function AcceptOnlineOrders() {
                         'Could not mark the order delivered',
                       )
                     }
+                    onRiderDetails={setRiderOrder}
                   />
                 ) : (
                   <AcceptOrderCard
@@ -493,6 +497,14 @@ export default function AcceptOnlineOrders() {
           ) : null}
         </main>
       </div>
+      {riderOrder && encryptedOutletId ? (
+        <MangwaleRiderDialog
+          outletId={encryptedOutletId}
+          order={riderOrder}
+          onClose={() => setRiderOrder(null)}
+          onChanged={refetch}
+        />
+      ) : null}
     </div>
   )
 }

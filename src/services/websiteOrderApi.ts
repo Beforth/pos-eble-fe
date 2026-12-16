@@ -1,5 +1,6 @@
 import { apiRequest } from './apiClient'
 import { AUTH_TOKEN_KEY } from '../auth/storage'
+import type { DeliveryBooking } from './deliveryService'
 
 export type WebsiteOrderStatus =
   | 'received'
@@ -32,6 +33,8 @@ export interface WebsiteOrder {
   reference: string
   /** Where the guest ordered: the website or the food app. */
   platform: 'website' | 'app'
+  /** The POS bill this order became on accept. */
+  order_id: string | null
   /** `takeaway` = customer collects at the outlet (no address, no delivery step). */
   order_type: 'delivery' | 'takeaway'
   status: WebsiteOrderStatus
@@ -39,6 +42,11 @@ export interface WebsiteOrder {
   customer_phone: string
   address: string
   landmark: string
+  /** Map pin of the drop address (needed to book a rider); null when not pinned. */
+  latitude: string | null
+  longitude: string | null
+  /** The Mangwale rider booked automatically on accept (delivery orders); null before that. */
+  rider?: DeliveryBooking | null
   instructions: string
   items: WebsiteOrderItem[]
   subtotal: string

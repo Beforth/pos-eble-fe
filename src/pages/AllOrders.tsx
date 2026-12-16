@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useChrome } from '../state/ChromeContext'
 import { showToast } from '../utils/toast'
@@ -168,6 +168,16 @@ export default function AllOrders() {
   const [chartOpen, setChartOpen] = useState(true)
   const [moreFilters, setMoreFilters] = useState(false)
   const [page, setPage] = useState(1)
+  const tableCardRef = useRef<HTMLDivElement>(null)
+  const pageMounted = useRef(false)
+  // Keep the table (and its pager) in view after a page change.
+  useEffect(() => {
+    if (!pageMounted.current) {
+      pageMounted.current = true
+      return
+    }
+    tableCardRef.current?.scrollIntoView({ block: 'start' })
+  }, [page])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [orderTypes, setOrderTypes] = useState<string[]>([])
   const [orderId, setOrderId] = useState('')
@@ -405,6 +415,24 @@ export default function AllOrders() {
 
   const totalRecords = filteredOrders.length
   const totalPages = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE))
+  // 3-page window, plus the last page (or the first, when on the last page); null = gap.
+  const pageButtons = (() => {
+    const start = Math.min(Math.max(1, page - 1), Math.max(1, totalPages - 2))
+    const win = Array.from(
+      { length: Math.min(3, totalPages) },
+      (_, i) => start + i,
+    )
+    const out: (number | null)[] = [...win]
+    const end = win[win.length - 1]
+    if (end < totalPages) {
+      if (end + 1 < totalPages) out.push(null)
+      out.push(totalPages)
+    } else if (page === totalPages && start > 1) {
+      if (start > 2) out.unshift(null)
+      out.unshift(1)
+    }
+    return out
+  })()
   const pageRows = filteredOrders.slice(
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE,
@@ -1041,7 +1069,7 @@ export default function AllOrders() {
                 )}
               </div>
 
-              <div className="relative overflow-hidden rounded-xl border border-line bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div ref={tableCardRef} className="relative scroll-mt-2 overflow-hidden rounded-xl border border-line bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
                 <div className="overflow-x-auto pb-14">
                   <AllOrdersTable
                     rows={pageRows}
@@ -1067,31 +1095,25 @@ export default function AllOrders() {
                     </p>
 
                     <div className="flex items-center gap-1">
-                      {Array.from(
-                        { length: Math.min(3, totalPages) },
-                        (_, i) => {
-                          const start = Math.min(
-                            Math.max(1, page - 1),
-                            Math.max(1, totalPages - 2),
-                          )
-                          const n = start + i
-                          if (n > totalPages) return null
-                          const active = page === n
-                          return (
-                            <button
-                              key={n}
-                              type="button"
-                              onClick={() => setPage(n)}
-                              className={`flex h-8 min-w-8 items-center justify-center rounded border bg-card px-2.5 text-sm font-medium text-ink ${
-                                active
-                                  ? 'border-primary'
-                                  : 'border-line hover:border-muted'
-                              }`}
-                            >
-                              {n}
-                            </button>
-                          )
-                        },
+                      {pageButtons.map((n, i) =>
+                        n === null ? (
+                          <span key={`gap-${i}`} className="px-1 text-muted">
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setPage(n)}
+                            className={`flex h-8 min-w-8 items-center justify-center rounded border bg-card px-2.5 text-sm font-medium text-ink ${
+                              page === n
+                                ? 'border-primary'
+                                : 'border-line hover:border-muted'
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ),
                       )}
                       <button
                         type="button"
