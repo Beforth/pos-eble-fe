@@ -1841,6 +1841,8 @@ export default function Billing() {
                 ...saved,
                 customerName: customerInfo.name.trim() || saved.customerName,
               })
+              // Said when the popup opens, not after the rest of the save.
+              showToast(`eBill · KOT ${saved.kotNo} sent · printing KOT`)
               return saved
             } catch (kotError) {
               showToast(
@@ -1955,6 +1957,7 @@ export default function Billing() {
                 ...saved,
                 customerName: customerInfo.name.trim() || saved.customerName,
               })
+              showToast(`KOT ${saved.kotNo} sent · printing KOT, then bill`)
             } catch (kotError) {
               showToast(
                 kotError instanceof Error
@@ -2080,7 +2083,7 @@ export default function Billing() {
         // ticket first, then print the bill.
         if (cartHandedOff) {
           setPendingBillAfterKot(nextBill)
-          showToast(`Bill #${billNoValue} · printing KOT, then bill`)
+          showToast(`Bill #${billNoValue} saved · prints after the KOT`)
         } else {
           setDummyBill(nextBill)
           setAutoPrintBill(true)
@@ -2092,7 +2095,7 @@ export default function Billing() {
       if (action === 'Save & eBill') {
         showToast(
           cartHandedOff
-            ? `eBill #${billNoValue} · printing KOT`
+            ? `eBill #${billNoValue} saved`
             : `eBill #${billNoValue} generated · saved`,
         )
         return
