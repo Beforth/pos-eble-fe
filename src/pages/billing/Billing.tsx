@@ -15,6 +15,7 @@ import {
 } from '../../components/billing/BillPanel'
 import { AlertDialog } from '../../components/billing/AlertDialog'
 import { CancelOrderReasonModal } from '../../components/billing/CancelOrderReasonModal'
+import { CancelKotModal } from '../../components/billing/CancelKotModal'
 import { CancelledBillPrompt } from '../../components/billing/CancelledBillPrompt'
 import { CategoryRail } from '../../components/billing/CategoryRail'
 import { ItemGrid } from '../../components/billing/ItemGrid'
@@ -65,6 +66,7 @@ import {
   getAdvanceOrderApi,
   completeAdvanceOrderApi,
   getOrderApi,
+  listOrdersApi,
   kotEventToTicket,
   listDraftBillsApi,
   markKotReadyApi,
@@ -261,7 +263,11 @@ export default function Billing() {
   const { user, encryptedOutletId, token } = useAuth()
   const billerName = user?.name?.trim() || user?.identifier?.trim() || ''
   const [searchParams] = useSearchParams()
+  // The header's Bill No box: only what the biller types to look a bill up.
   const [billNo, setBillNo] = useState('')
+  // A provisional number for bills saved before the server hands out the real one.
+  // Kept apart from the search box so a save never writes into it.
+  const [draftBillNo, setDraftBillNo] = useState('')
 
   const {
     items: menuItems,
@@ -616,6 +622,7 @@ export default function Billing() {
   const [resumeOrderId, setResumeOrderId] = useState<string | null>(null)
   const [resumeOrderNo, setResumeOrderNo] = useState('')
   const [cancelBillOpen, setCancelBillOpen] = useState(false)
+  const [cancelKotOpen, setCancelKotOpen] = useState(false)
   const [cancellingBill, setCancellingBill] = useState(false)
   const [cancelledBill, setCancelledBill] = useState<{ order: OrderDto; reason: string } | null>(null)
   /**
@@ -1247,6 +1254,10 @@ export default function Billing() {
     showToast(`Added ${item.name}`)
   }
 
+  // A KOT opened from Live Orders has no bill yet: Cancel on the action row cancels that KOT
+  // (a loaded order cancels the order instead, below).
+  const pinnedKot = pinnedKotId ? (kotTickets.find((t) => t.id === pinnedKotId) ?? null) : null
+
   async function cancelKot(id: string, reason: string) {
     if (!encryptedOutletId) return
   // Cancelling a KOT has to happen on the server too. Only hiding it here would
@@ -1283,10 +1294,46 @@ export default function Billing() {
     )
   }
 
+  /** Header Bill No box: find the bill with that number and open it to settle or reprint. */
+  async function openBillByNumber(value: string) {
+    const wanted = value.trim()
+    if (!wanted) return
+    if (!encryptedOutletId) {
+      showToast('No outlet selected — open Billing from the sidebar')
+      return
+    }
+    if (lines.length > 0) {
+      showToast('Save or clear the current cart before opening another bill')
+      return
+    }
+    try {
+      const page = await listOrdersApi(encryptedOutletId, {
+        search: wanted,
+        page_size: 100,
+      })
+      // The search is a "contains" match, so 12 also finds 112: open only the exact number.
+      const exact = page.results.filter(
+        (order) => (order.bill_no ?? '').trim().toLowerCase() === wanted.toLowerCase(),
+      )
+      if (exact.length === 0) {
+        showToast(`No bill found with number ${wanted}`)
+        return
+      }
+      if (exact.length > 1) {
+        showToast(`${exact.length} bills share number ${wanted} — open All Orders to pick one`)
+        return
+      }
+      setBillNo('')
+      navigate(`/billing?openOrder=${encodeURIComponent(exact[0].id)}`)
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not search for the bill')
+    }
+  }
+
   function ensureBillNo() {
-    if (billNo.trim()) return billNo.trim()
+    if (draftBillNo) return draftBillNo
     const next = String(800 + Math.floor(Math.random() * 199) + 1)
-    setBillNo(next)
+    setDraftBillNo(next)
     return next
   }
 
@@ -2849,6 +2896,7 @@ export default function Billing() {
       <BillingHeader
         billNo={billNo}
         onBillNoChange={setBillNo}
+        onBillNoSubmit={(value) => void openBillByNumber(value)}
         onNewOrder={newOrder}
         onViewKot={() => setKotViewOpen(true)}
       />
@@ -3083,7 +3131,7 @@ export default function Billing() {
 
       {partPaymentOpen ? (
         <PartPaymentView
-          billNo={billNo}
+          billNo={draftBillNo}
           payableAmount={payableTotal}
           onBackToOrder={() => {
             setPartPaymentOpen(false)
@@ -3303,7 +3351,13 @@ export default function Billing() {
       </div>
 
       <BillPanel
-        onCancelOrder={resumeOrderId ? () => setCancelBillOpen(true) : undefined}
+        onCancelOrder={
+          resumeOrderId
+            ? () => setCancelBillOpen(true)
+            : pinnedKot
+              ? () => setCancelKotOpen(true)
+              : undefined
+        }
         lines={lines}
         menuOnRight={menuOnRight}
           tableKots={tableKotSummary}
@@ -3448,6 +3502,24 @@ export default function Billing() {
           } finally {
             setCancellingBill(false)
           }
+        }}
+      />
+
+      <CancelKotModal
+        open={cancelKotOpen && Boolean(pinnedKot)}
+        kotNo={pinnedKot?.kotNo ?? 0}
+        onClose={() => setCancelKotOpen(false)}
+        onConfirm={async (reason) => {
+          if (!pinnedKot) return
+          const id = pinnedKot.id
+          await cancelKot(id, reason)
+          // cancelKot removes the ticket only when it worked; a failure keeps it and its toast.
+          if (loadAllKotTickets().some((t) => t.id === id)) return
+          setCancelKotOpen(false)
+          clearWalkInKotSession()
+          setPinnedKotId(null)
+          setFocusKotNo(null)
+          setCustomer(EMPTY_CUSTOMER)
         }}
       />
 
