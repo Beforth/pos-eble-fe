@@ -66,6 +66,8 @@ const SIDEBAR_LINKS = [
 interface BillingHeaderProps {
   billNo: string
   onBillNoChange: (value: string) => void
+  /** Enter in the Bill No box: look that bill up. */
+  onBillNoSubmit?: (value: string) => void
   onNewOrder: () => void
   onViewKot?: () => void
 }
@@ -73,6 +75,7 @@ interface BillingHeaderProps {
 export function BillingHeader({
   billNo,
   onBillNoChange,
+  onBillNoSubmit,
   onNewOrder,
   onViewKot,
 }: BillingHeaderProps) {
@@ -182,6 +185,9 @@ export function BillingHeader({
             type="search"
             value={billNo}
             onChange={(event) => onBillNoChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') onBillNoSubmit?.(billNo)
+            }}
             placeholder="Bill No"
             className="h-9 w-full rounded-lg border border-line bg-page pl-8 pr-3 text-sm text-ink outline-none placeholder:text-muted focus:border-primary"
           />
