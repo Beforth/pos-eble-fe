@@ -1,3 +1,5 @@
+import { isToastRemoved } from './toastPrefs'
+
 export type ToastVariant = 'success' | 'danger' | 'warning' | 'info' | 'neutral'
 
 const TOAST_CONTAINER_ID = 'toast-container'
@@ -143,6 +145,10 @@ export function showToast(
     sticky?: boolean
   },
 ): () => void {
+  // Only a plain confirmation can be removed; a toast with a type, position or buttons stays.
+  const plain = subtitleOrType === undefined && !position && !onClick && !options
+  if (plain && isToastRemoved(titleOrMessage)) return () => {}
+
   const center = position === 'top-center'
   const container = ensureContainer(center)
   if (!container) return () => {}

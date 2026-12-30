@@ -68,6 +68,7 @@ import CurrentOrders from './pages/configuration/CurrentOrders'
 import Customers from './pages/customer-screen/Customers'
 import Feedback from './pages/Feedback'
 import BillingSettings from './pages/billing/BillingSettings'
+import BillingToasts from './pages/billing/BillingToasts'
 import BillingCashFlow from './pages/billing/BillingCashFlow'
 import AssigneeWiseSummaryReport from './pages/reports/AssigneeWiseSummaryReport'
 import NcItemSummaryReport from './pages/reports/NcItemSummaryReport'
@@ -732,6 +733,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <DisplaySettings standalone />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/billing/settings/toasts"
+            element={
+              <ProtectedRoute>
+                <BillingToasts />
               </ProtectedRoute>
             }
           />
