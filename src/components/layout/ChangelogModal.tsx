@@ -19,6 +19,19 @@ export interface ChangelogEntry {
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: '31 Dec 2026',
+    version: '1.0.29',
+    title: 'Day close now happens automatically',
+    items: [
+      "Your day now closes by itself at your outlet's Closing Hours. You do not need to press Day End to start a new day: KOT numbers start again from 1 and the kitchen screens clear",
+      'Please check Closing Hours for each outlet (Outlet Settings > Outlet Timings): with 2:00 AM, a sale at 1:30 AM counts for the day before',
+      'Unpaid bills and tables stay until paid',
+      'Reports, dashboard, Day End and the hold token numbers follow the same day; reports show the hours they cover',
+      "Press Day End only when you want to save the day's summary",
+      'Desktop app: KOTs printed while offline are numbered from 901, so online numbers still start at 1',
+    ],
+  },
+  {
+    date: '31 Dec 2026',
     version: '1.0.28',
     title: 'Choose bill icons, customer name on the KOT',
     items: [
