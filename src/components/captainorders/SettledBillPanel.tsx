@@ -160,7 +160,7 @@ export function SettledBillPanel({
         </div>
         <div className="flex items-end justify-between border-t border-line pt-2">
           <span className="text-sm font-semibold text-ink">Total paid</span>
-          <span className="text-2xl font-bold text-accent">
+          <span className="text-2xl font-bold text-ink">
             ₹{formatMoney(bill.total)}
           </span>
         </div>
