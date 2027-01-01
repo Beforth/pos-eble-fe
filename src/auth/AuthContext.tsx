@@ -267,6 +267,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // cashier legitimately holds (`pos_item_master_read` gates
       // `/menu/multi-item-images`), so permission alone would let them in.
       if (isCashierUser(user) && isCashierRestrictedPath(pathname)) return false
+      // The audit log shows what everyone did, so no permission grants it.
+      if (pathname === '/management/audit-logs') return isSuperAdminUser(user)
       const codename = requiredPermission(pathname)
       if (!codename) return true
       return (

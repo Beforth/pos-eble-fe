@@ -19,6 +19,12 @@ export interface ChangelogEntry {
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: '01 Jan 2027',
+    version: '1.0.32',
+    title: 'Finer lines on the KOT',
+    items: ['The KOT now separates its sections with small dotted lines instead of thick dashes'],
+  },
+  {
+    date: '01 Jan 2027',
     version: '1.0.31',
     title: 'Removing an item already sent to the kitchen',
     items: [
@@ -27,6 +33,7 @@ export const changelogEntries: ChangelogEntry[] = [
       'On a bill you open again, removed items also leave the kitchen, and KOT sends only the new items',
       'Opening a bill from Live Orders is faster',
       'Fixed: old KOTs stayed on the screens after the day closed. Only an open table keeps its KOTs; other unpaid bills stay in Live Orders under Running',
+      'Management, then Audit Logs, shows who added, changed or deleted what, and every sign-in (web, Super Admin only)',
     ],
   },
   {

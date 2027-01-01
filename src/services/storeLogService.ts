@@ -122,6 +122,37 @@ function logParams(query: LogQuery, extra: Record<string, string | undefined> = 
   return params.toString()
 }
 
+export interface AuditLog {
+  id: string
+  /** ISO timestamp. */
+  createdAt: string
+  user: string
+  /** Blank for actions tied to no outlet, such as sign-ins. */
+  outlet: string
+  action: string
+  target: string
+  /** The JSON that was sent, with passwords and tokens masked. */
+  data: string
+  ip: string
+}
+
+/** Super Admin only: every change and sign-in, newest first. */
+export async function listAuditLogsApi(
+  query: LogQuery & { user?: string },
+): Promise<{ rows: AuditLog[]; count: number }> {
+  const data = await apiRequest<{
+    results: Array<Omit<AuditLog, 'createdAt'> & { created_at: string }>
+    count: number
+  }>(`/api/v1/store-logs/audit/?${logParams(query, { user: query.user?.trim() })}`, {
+    method: 'GET',
+    token: authToken(),
+  })
+  return {
+    count: data.count,
+    rows: data.results.map(({ created_at, ...row }) => ({ ...row, createdAt: created_at })),
+  }
+}
+
 export async function listClosingHourLogsApi(query: LogQuery): Promise<ClosingHourLogPage> {
   const data = await apiRequest<{
     results: Array<{

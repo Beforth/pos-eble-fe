@@ -441,6 +441,11 @@ const NAV: NavEntry[] = [
           icon: Store,
         },
         {
+          id: 'mgmt-audit-logs',
+          label: 'Audit Logs',
+          icon: ClipboardCheck,
+        },
+        {
           id: 'mgmt-audit-trail',
           label: 'Audit Trail',
           icon: ClipboardCheck,
@@ -492,6 +497,7 @@ const ROUTES: Record<string, string> = {
   'user-logs-cash-top-up': '/management/user-logs/cash-top-up',
   'mgmt-marketplace-setting':
     '/management/explore-products/marketplace-setting',
+  'mgmt-audit-logs': '/management/audit-logs',
   'mgmt-audit-trail': '/management/audit-trail',
   'mgmt-device-mapping': '/management/device-mapping',
   'config-outlet': '/management/configuration/outlet',
@@ -536,6 +542,7 @@ const AUTO_EXPAND_PARENTS: Record<string, string[]> = {
   'user-logs-withdrawal': ['management', 'mgmt-user-logs'],
   'user-logs-cash-top-up': ['management', 'mgmt-user-logs'],
   'mgmt-marketplace-setting': ['management'],
+  'mgmt-audit-logs': ['management'],
   'mgmt-audit-trail': ['management'],
   'mgmt-device-mapping': ['management'],
   'mgmt-configuration': ['management'],

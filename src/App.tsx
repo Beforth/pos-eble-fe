@@ -212,6 +212,7 @@ import SupportManagement from './pages/management/SupportManagement'
 import NotificationLogs from './pages/management/NotificationLogs'
 import MenuTriggerLogs from './pages/management/MenuTriggerLogs'
 import ClosingHourLogs from './pages/management/ClosingHourLogs'
+import AuditLogsPage from './pages/management/AuditLogsPage'
 import ExpenseLogsPage from './pages/management/ExpenseLogsPage'
 import WithdrawalLogsPage from './pages/management/WithdrawalLogsPage'
 import CashTopUpLogsPage from './pages/management/CashTopUpLogsPage'
@@ -3173,6 +3174,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MarketplaceSettingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/management/audit-logs"
+            element={
+              <ProtectedRoute>
+                <AuditLogsPage />
               </ProtectedRoute>
             }
           />
